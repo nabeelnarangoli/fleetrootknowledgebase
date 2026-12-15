@@ -106,6 +106,7 @@
     if (CFG.globalOff) return add('bot', 'The ChatBot is switched off at the moment. Please try again later.', 'cb-notice');
     if (b.off) return add('bot', 'The ChatBot is switched off for your account. Contact Fleetroot support at support@fleetroot.com.', 'cb-notice');
     if (!b.configured) return settings(true);
+    if (window.FR_PREVIEW) add('bot', '**Preview only:** these answers use a pretend sample account, not the API key you entered. Your own account data appears on the live site.', 'cb-notice');
     const hello = box(); hello.appendChild(el('p', '', `Hi ${(ME.name || '').split(/\s+/)[0]}, what would you like to see?`));
     if (!opts) {
       const w = working('Loading your account…');

@@ -237,6 +237,9 @@ export async function run(runner, input) {
   let rows;
   try { rows = await HANDLERS[it.h](ctx); } catch (e) { if (e instanceof GuidedError || e instanceof FleetrootError) throw new GuidedError(e.message); throw e; }
   rows = rows || [];
+  // show status codes as words (Fleetroot sends numbers)
+  const VS = { 1: 'Running', 2: 'Idling', 3: 'Stopped', 4: 'Disconnected' };
+  for (const r of rows) if (r && r.vehicle_status != null && VS[r.vehicle_status]) r.vehicle_status = VS[r.vehicle_status];
   const out = { title, row_count: rows.length, columns: [], rows: [], summary: ctx.summary ?? summarize(rows, category) };
   if (ctx.link) out.link = ctx.link;
   if (rows.length) {

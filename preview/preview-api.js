@@ -197,6 +197,7 @@
     return result;
   }
 
+  window.FR_PREVIEW = true;
   const realFetch = window.fetch.bind(window);
   window.fetch = async (url, opts = {}) => {
     const u = String(url);
