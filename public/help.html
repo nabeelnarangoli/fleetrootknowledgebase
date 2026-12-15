@@ -87,7 +87,8 @@
 
   .shell.norail { grid-template-columns: minmax(0, 1fr); } .shell.norail .rail { display: none; }
   .page.wide { max-width: 1120px; }
-  .rail .back { display: block; padding: 4px 10px 12px; font-size: 14px; color: var(--muted); text-decoration: none; } .rail .back:hover { color: var(--violet-ink); }
+  .rail .curmod { padding: 2px 10px 6px; font: 700 18px/1.2 var(--f-display); letter-spacing: -.01em; display: grid; gap: 2px; } .rail .curmod .ar { font: 400 14px var(--f-ar); color: var(--muted); text-align: start; }
+  .rail .back { display: inline-flex; margin: 0 0 14px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--pill); background: var(--surface); font-size: 14px; color: var(--muted); text-decoration: none; } .rail .back:hover { color: var(--violet-ink); border-color: var(--violet); }
   .prods { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
   .prod { display: grid; gap: 10px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; text-decoration: none; color: var(--ink); transition: box-shadow .2s, transform .2s, border-color .2s; }
   .prod:hover { box-shadow: var(--shadow); transform: translateY(-2px); border-color: var(--violet); }

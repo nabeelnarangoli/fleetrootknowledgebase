@@ -164,9 +164,9 @@
     const r = $('#rail');
     const groups = Object.keys(KB.groups).filter((g) => topicsOf(MODULE).some((t) => t.group === g));
     const cur = location.hash.slice(1);
-    r.innerHTML = `<a class="back" href="#">← All products</a><div class="modsel">${KB.modules.map((m) => `<button type="button" data-mod="${m.id}" class="${m.id === MODULE ? 'on' : ''}" ${CONFIG.modules[m.id] ? '' : 'disabled'}>${esc(m.name.en)}${CONFIG.modules[m.id] ? `<small>${topicsOf(m.id).length}</small>` : '<small>Soon</small>'}</button>`).join('')}</div>
+    const curMod = KB.modules.find((m) => m.id === MODULE);
+    r.innerHTML = `<a class="back" href="#">← All products</a><div class="curmod">${esc(curMod.name.en)}<span class="ar ar-line">${esc(curMod.name.ar)}</span></div>
       ${groups.map((g) => `<div class="grp"><h4>${esc(KB.groups[g].en)}</h4>${topicsOf(MODULE).filter((t) => t.group === g).map((t) => `<a href="#${t.id}" class="${t.id === cur ? 'on' : ''}"><span class="tick ${VIEWED[t.id] ? 'done' : ''}"></span><span>${esc(t.t.en)}</span>${t.demo ? '<span class="vid">Watch</span>' : ''}</a>`).join('')}</div>`).join('')}`;
-    $$('[data-mod]', r).forEach((b) => (b.onclick = () => { location.hash = 'p/' + b.dataset.mod; }));
     $$('.grp a', r).forEach((a) => (a.onclick = () => r.classList.remove('open')));
   }
   function wireSearch() {
