@@ -108,7 +108,8 @@ img { max-width: 100%; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: var(--pill); font-weight: 500; z-index: 99; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
 .toast.bad { background: var(--bad); color: #fff; }
 
-body.noar .ar-line { display: none !important; }
+/* Arabic switch off: hide every Arabic line */
+body.noar .ar, body.noar .ar-line { display: none !important; }
 
 /* fleetroot.com-style pieces shared by all pages */
 .chip { display: inline-flex; align-items: center; gap: 6px; font: 400 12px/1.2 var(--f-body); color: var(--ink-2); background: var(--sunk); border: 1px solid var(--line); border-radius: var(--pill); padding: 4px 10px; }

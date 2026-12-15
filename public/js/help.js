@@ -144,7 +144,7 @@
         <a href="#" aria-label="All products">${LOGO}</a><span class="kb-tag">Knowledge Base</span>
         <div class="search" role="search">${I.search}<input id="q" type="search" placeholder="Search guides, e.g. fuel, report, driver" autocomplete="off" aria-label="Search guides"><div class="results" hidden></div></div>
         <div class="right">
-          <label class="toggle" title="Show Arabic under each step"><input type="checkbox" id="artog" ${AR() ? 'checked' : ''}><span class="lbl">العربية</span></label>
+          <label class="toggle" title="Show or hide the Arabic text"><input type="checkbox" id="artog" ${AR() ? 'checked' : ''}><span class="lbl">العربية</span></label>
           <div class="menuwrap"><button type="button" class="avatar" id="me" aria-label="Your account">${esc(initials)}</button>
           <div class="menu" hidden><div class="who"><b>${esc(ME.name)}</b><small>${esc(ME.email)}</small></div>
           <button type="button" data-a="profile">Profile and password</button><a href="https://track.fleetroot.com/" target="_blank" rel="noopener">Open Fleetroot ↗</a><button type="button" data-a="out">Sign out</button></div></div>
