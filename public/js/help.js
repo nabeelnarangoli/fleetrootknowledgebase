@@ -171,7 +171,7 @@
   }
   function wireSearch() {
     const q = $('#q'), box = $('.results');
-    const hay = (t) => [t.t.en, t.t.ar, t.sum.en, t.sum.ar, ...(t.steps || []).flatMap((s) => [s.en, s.ar]), ...(t.faq || []).flatMap((f) => [f.q.en, f.a.en])].join(' ').toLowerCase().replace(/\*\*/g, '');
+    const hay = (t) => [t.t.en, t.t.ar, t.sum.en, t.sum.ar, t.kw || '', ...(t.menu || []), ...(t.steps || []).flatMap((s) => [s.en, s.ar]), ...(t.faq || []).flatMap((f) => [f.q.en, f.a.en]), ...(t.demo || []).flatMap((d) => [d.en, d.ar])].join(' ').toLowerCase().replace(/\*\*/g, '');
     // Forgiving search: ignores filler words and punctuation, knows common synonyms,
     // ranks guides by how many search words they match (title matches count most).
     const STOP = new Set('a an the to of in on for and or is are do does i my me we our you your it this that can how what when why which with from at by be will want need get please'.split(' '));
@@ -185,14 +185,15 @@
     const VERB = new Set('add new create make register delete remove edit change update modify set manage view see record open find show use'.split(' '));
     const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(ing|ed|es|s)$/, '') || w;
     const has = (text, a) => /[^\x00-\x7f]/.test(a) ? text.includes(a) : new RegExp('(^|[^a-z0-9])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(text);
-    const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ');
+    const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ');
     q.oninput = () => {
       const v = norm(q.value).trim();
       if (!v) { box.hidden = true; return; }
       let words = v.split(/\s+/).filter((w) => w && !STOP.has(w));
       if (!words.length) words = v.split(/\s+/).filter(Boolean);
       const scored = KB.topics.filter((t) => CONFIG.modules[t.module]).map((t) => {
-        const all = norm(hay(t)), title = norm(t.t.en + ' ' + t.t.ar);
+        // title and keywords (screen and menu names) count most
+        const all = norm(hay(t)), title = norm(t.t.en + ' ' + t.t.ar + ' ' + (t.kw || '') + ' ' + (t.menu || []).join(' '));
         let score = 0, verb = 0, matched = 0, nounMiss = 0;
         for (const w of words) {
           const alts = [w, stem(w), ...(SYN[w] || SYN[stem(w)] || [])].filter((x) => x.length > 1);
@@ -200,7 +201,11 @@
           if (v) matched++;
           if (VERB.has(w)) verb = Math.max(verb, v * 0.4); else { score += v; if (!v) nounMiss++; }
         }
-        return { t, score: score + verb + (nounMiss ? 0 : 2), matched, nounMiss };
+        // the whole phrase, e.g. "bulk assign" or "audit trail report", as one menu name
+        const phrase = words.length > 1 && has(title, words.join(' ')) ? 6 : 0;
+        const exact = norm(t.t.en).trim() === v || (t.menu || []).some((m) => { m = norm(m).trim(); return m === v || m === words.join(' '); }) ? 10 : 0;
+        const here = t.module === MODULE ? 3 : 0; // inside a product, its own guides come first
+        return { t, score: score + verb + (nounMiss ? 0 : 2) + phrase + exact + here, matched, nounMiss };
       }).filter((h) => h.matched);
       // prefer guides that cover every topic word; fall back to partial matches
       const full = scored.filter((h) => !h.nounMiss);
