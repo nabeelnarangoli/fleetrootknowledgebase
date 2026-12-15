@@ -85,6 +85,18 @@
   .pn a { display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px 16px; text-decoration: none; color: var(--ink); }
   .pn a:hover { border-color: var(--violet); } .pn small { color: var(--muted); } .pn a.nx { text-align: end; }
 
+  .shell.norail { grid-template-columns: minmax(0, 1fr); } .shell.norail .rail { display: none; }
+  .page.wide { max-width: 1120px; }
+  .rail .back { display: block; padding: 4px 10px 12px; font-size: 14px; color: var(--muted); text-decoration: none; } .rail .back:hover { color: var(--violet-ink); }
+  .prods { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .prod { display: grid; gap: 10px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; text-decoration: none; color: var(--ink); transition: box-shadow .2s, transform .2s, border-color .2s; }
+  .prod:hover { box-shadow: var(--shadow); transform: translateY(-2px); border-color: var(--violet); }
+  .prod .pic { width: 52px; height: 52px; border-radius: 16px; background: var(--violet-tint); color: var(--violet-ink); display: grid; place-items: center; margin-bottom: 6px; } .prod .pic svg { width: 28px; height: 28px; }
+  .prod .chip { justify-self: start; }
+  .prod h3 { font-size: 21px; letter-spacing: -.015em; } .prod .ar { color: var(--muted); font-size: 15px; text-align: start; margin-top: -6px; }
+  .prod .blurb { font-size: 14px; color: var(--ink-2); }
+  .prod .pbar { flex: none; min-width: 0; margin-top: 6px; } .prod small { color: var(--muted); font-size: 13px; }
+  .prod.off { background: var(--sunk); } .prod.off .pic { background: #E9E9E3; color: var(--muted); } .prod.off:hover { border-color: var(--line); }
   .hello h1 { font-size: clamp(28px, 3.4vw, 40px); }
   .progress { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
   .pbar { flex: 1; min-width: 160px; height: 8px; border-radius: 99px; background: var(--sunk); overflow: hidden; } .pbar i { display: block; height: 100%; background: var(--violet); border-radius: 99px; }

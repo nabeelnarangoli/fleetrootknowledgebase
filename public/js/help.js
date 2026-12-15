@@ -18,6 +18,13 @@
     mail: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
     menu: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   };
+  // simple line icons for each product box
+  const PICON = {
+    fleet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+    lastmile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
+    school: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 10h16M8 20v-3M16 20v-3"/><circle cx="8" cy="13.5" r=".6"/><circle cx="16" cy="13.5" r=".6"/></svg>',
+    orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
+  };
   const API = {
     token: () => store.get('fr-kb-token'),
     async call(path, { method = 'GET', body } = {}) {
@@ -134,7 +141,7 @@
     const initials = (ME.name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
     app.innerHTML = `<header class="bar"><div class="in">
         <button type="button" class="icobtn navbtn" id="navbtn" aria-label="Show guides">${I.menu}</button>
-        <a href="#" aria-label="Knowledge Base home">${LOGO}</a><span class="kb-tag">Knowledge Base</span>
+        <a href="#" aria-label="All products">${LOGO}</a><span class="kb-tag">Knowledge Base</span>
         <div class="search" role="search">${I.search}<input id="q" type="search" placeholder="Search guides, e.g. fuel, report, driver" autocomplete="off" aria-label="Search guides"><div class="results" hidden></div></div>
         <div class="right">
           <label class="toggle" title="Show Arabic under each step"><input type="checkbox" id="artog" ${AR() ? 'checked' : ''}><span class="lbl">العربية</span></label>
@@ -157,9 +164,9 @@
     const r = $('#rail');
     const groups = Object.keys(KB.groups).filter((g) => topicsOf(MODULE).some((t) => t.group === g));
     const cur = location.hash.slice(1);
-    r.innerHTML = `<div class="modsel">${KB.modules.map((m) => `<button type="button" data-mod="${m.id}" class="${m.id === MODULE ? 'on' : ''}" ${CONFIG.modules[m.id] ? '' : 'disabled'}>${esc(m.name.en)}${CONFIG.modules[m.id] ? `<small>${topicsOf(m.id).length}</small>` : '<small>Soon</small>'}</button>`).join('')}</div>
+    r.innerHTML = `<a class="back" href="#">← All products</a><div class="modsel">${KB.modules.map((m) => `<button type="button" data-mod="${m.id}" class="${m.id === MODULE ? 'on' : ''}" ${CONFIG.modules[m.id] ? '' : 'disabled'}>${esc(m.name.en)}${CONFIG.modules[m.id] ? `<small>${topicsOf(m.id).length}</small>` : '<small>Soon</small>'}</button>`).join('')}</div>
       ${groups.map((g) => `<div class="grp"><h4>${esc(KB.groups[g].en)}</h4>${topicsOf(MODULE).filter((t) => t.group === g).map((t) => `<a href="#${t.id}" class="${t.id === cur ? 'on' : ''}"><span class="tick ${VIEWED[t.id] ? 'done' : ''}"></span><span>${esc(t.t.en)}</span>${t.demo ? '<span class="vid">Watch</span>' : ''}</a>`).join('')}</div>`).join('')}`;
-    $$('[data-mod]', r).forEach((b) => (b.onclick = () => { MODULE = b.dataset.mod; location.hash = ''; rail(); route(); }));
+    $$('[data-mod]', r).forEach((b) => (b.onclick = () => { location.hash = 'p/' + b.dataset.mod; }));
     $$('.grp a', r).forEach((a) => (a.onclick = () => r.classList.remove('open')));
   }
   function wireSearch() {
@@ -209,16 +216,46 @@
     player && player.stop(); player = null;
     const id = location.hash.slice(1);
     const t = KB.topics.find((x) => x.id === id && CONFIG.modules[x.module]);
-    if (t && t.module !== MODULE) MODULE = t.module;
+    const pm = id.startsWith('p/') && KB.modules.find((m) => m.id === id.slice(2));
+    if (t) MODULE = t.module; else if (pm) MODULE = pm.id;
+    const onProducts = !t && !pm;
+    $('.shell').classList.toggle('norail', onProducts);
+    $('#navbtn').hidden = onProducts;
     rail();
-    t ? topic(t) : home();
+    if (t) topic(t); else if (pm) (CONFIG.modules[pm.id] ? home() : soon(pm)); else products();
     window.scrollTo(0, 0);
+  }
+  function products() {
+    const first = (ME.name || '').split(/\s+/)[0];
+    $('#main').innerHTML = `<div class="page wide">
+      <div class="hello"><h1>Hi ${esc(first)}, choose a product</h1><p class="ar h1ar" style="color:var(--muted);font-size:19px;margin-top:8px;text-align:start">اختر منتجًا</p></div>
+      <div class="prods">${KB.modules.map((m) => {
+        const live = !!CONFIG.modules[m.id], list = topicsOf(m.id), seen = list.filter((t) => VIEWED[t.id]).length;
+        return `<a class="prod ${live ? '' : 'off'}" href="#p/${m.id}">
+          <span class="pic">${PICON[m.id] || PICON.fleet}</span>
+          <span class="chip ${live ? 'ok' : ''}">${live ? `${list.length} guides` : 'Coming soon'}</span>
+          <h3>${esc(m.name.en)}</h3><p class="ar ar-line">${esc(m.name.ar)}</p>
+          <p class="blurb">${esc(m.blurb.en)}</p>
+          ${live ? `<span class="pbar"><i style="width:${list.length ? Math.round((seen / list.length) * 100) : 0}%"></i></span><small>${seen} of ${list.length} opened</small>` : ''}
+        </a>`;
+      }).join('')}</div>
+    </div>`;
+  }
+  function soon(m) {
+    $('#main').innerHTML = `<div class="page">
+      <nav class="crumbs"><a href="#">All products</a><span>/</span><span>${esc(m.name.en)}</span></nav>
+      <div class="hello"><span class="eyebrow">Coming soon</span><h1>${esc(m.name.en)}</h1><p class="ar h1ar" style="color:var(--muted);font-size:19px;margin-top:8px;text-align:start">${esc(m.name.ar)}</p></div>
+      <p class="sum">${esc(m.blurb.en)}</p><p class="ar ar-line" style="color:var(--muted);text-align:start">${esc(m.blurb.ar)}</p>
+      <div class="soon">Guides for ${esc(m.name.en)} are being prepared and will appear here soon.<br><span class="ar ar-line">أدلة هذا المنتج قيد الإعداد وستظهر هنا قريبًا.</span></div>
+      <p><a class="btn ghost sm" href="#">← All products</a></p>
+    </div>`;
   }
   function home() {
     const list = topicsOf(MODULE), seen = list.filter((t) => VIEWED[t.id]).length;
     const mod = KB.modules.find((m) => m.id === MODULE);
     const first = (ME.name || '').split(/\s+/)[0];
     $('#main').innerHTML = `<div class="page">
+      <nav class="crumbs"><a href="#">All products</a><span>/</span><span>${esc(mod.name.en)}</span></nav>
       <div class="hello"><span class="eyebrow">${esc(mod.name.en)}</span><h1>Hi ${esc(first)}, what would you like to learn?</h1><p class="ar h1ar" style="color:var(--muted);font-size:19px;margin-top:8px;text-align:start">ماذا تريد أن تتعلّم اليوم؟</p></div>
       <div class="progress"><span><b>${seen} of ${list.length}</b> guides opened</span><span class="pbar"><i style="width:${list.length ? Math.round((seen / list.length) * 100) : 0}%"></i></span>${seen < list.length ? `<a class="btn sm" href="#${(list.find((t) => !VIEWED[t.id]) || list[0]).id}">Next guide</a>` : ''}</div>
       <div class="search mobsearch" style="margin:0;max-width:none">${I.search}<input id="q2" type="search" placeholder="Search guides" aria-label="Search guides"></div>
@@ -231,7 +268,7 @@
     const list = topicsOf(t.module); const k = list.indexOf(t); const prev = list[k - 1], next = list[k + 1];
     const mod = KB.modules.find((m) => m.id === t.module);
     $('#main').innerHTML = `<article class="page">
-      <nav class="crumbs"><a href="#">${esc(mod.name.en)}</a><span>/</span><span>${esc(KB.groups[t.group].en)}</span></nav>
+      <nav class="crumbs"><a href="#">All products</a><span>/</span><a href="#p/${mod.id}">${esc(mod.name.en)}</a><span>/</span><span>${esc(KB.groups[t.group].en)}</span></nav>
       <header><h1>${esc(t.t.en)}</h1><p class="ar h1ar">${esc(t.t.ar)}</p></header>
       <div><p class="sum">${md(t.sum.en)}</p><p class="ar ar-line">${md(t.sum.ar)}</p></div>
       ${t.demo ? '<div id="demo"></div>' : ''}
