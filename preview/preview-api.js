@@ -12,7 +12,7 @@
   const rand = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
   const idOf = (e) => 'u' + Array.from(e).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, '0') + 'a'.repeat(31);
   const now = () => new Date().toISOString();
-  const pub = (u) => ({ id: u.id, name: u.name, email: u.email, company: u.company || '', phone: u.phone || '', verified: !!u.verified, active: u.active !== false, createdAt: u.createdAt, verifiedAt: u.verifiedAt || null, lastSeen: u.lastSeen || null, logins: u.logins || 0, viewed: Object.keys(u.viewed || {}).length });
+  const pub = (u) => ({ id: u.id, name: u.name, email: u.email, company: u.company || '', phone: u.phone || '', verified: !!u.verified, active: u.active !== false, createdAt: u.createdAt, verifiedAt: u.verifiedAt || null, lastSeen: u.lastSeen || null, logins: u.logins || 0, viewed: Object.keys(u.viewed || {}).length, online: !!u.lastSeen && Date.now() - new Date(u.lastSeen) < 180000 && (u.sv || 0) === (u.lastSv || 0) });
   const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
   const base = location.href.replace(/[^/]*$/, '');
@@ -54,8 +54,9 @@
       if (!u || u.pw !== body.password) return res(401, { error: 'That email or password is not right. Check them and try again.' });
       if (!u.verified) return res(403, { error: 'Please confirm your email first. Open the link we sent to ' + u.email + '.', unverified: true });
       if (u.active === false) return res(403, { error: 'This account is switched off. Contact Fleetroot support.' });
-      u.lastSeen = now(); u.logins = (u.logins || 0) + 1; commit();
-      return res(200, { token: 'user:' + u.id, user: pub(u) });
+      u.lastSeen = now(); u.logins = (u.logins || 0) + 1; u.lastSv = u.sv || 0;
+      u.loginLog = [{ at: now(), ip: 'preview', device: /Mobi/.test(navigator.userAgent) ? 'Phone browser' : 'Computer browser' }, ...(u.loginLog || [])].slice(0, 20); commit();
+      return res(200, { token: 'user:' + u.id + ':' + (u.sv || 0), user: pub(u) });
     }
     if (path === '/forgot') { const u = db.users[idOf(clean(body.email, 100).toLowerCase())]; if (u) sendReset(u); return res(200, { ok: true }); }
     if (path === '/reset') {
@@ -65,9 +66,11 @@
       if (!u) { commit(); return res(400, { error: 'This reset link has expired or was already used. Ask for a new one.' }); }
       u.pw = body.password; u.verified = true; commit(); return res(200, { ok: true, email: u.email });
     }
-    if (['/me', '/track', '/profile'].includes(path)) {
-      const u = auth && auth.startsWith('user:') ? db.users[auth.slice(5)] : null;
-      if (!u || !u.verified || u.active === false) return res(401, { error: 'Please sign in again.' });
+    if (['/me', '/track', '/profile', '/ping'].includes(path) || path.startsWith('/bot/')) {
+      const [, uid, sv] = String(auth || '').split(':'); const u = auth && auth.startsWith('user:') ? db.users[uid] : null;
+      if (!u || !u.verified || u.active === false || +(sv || 0) !== (u.sv || 0)) return res(401, { error: 'Please sign in again.' });
+      if (path === '/ping') { u.lastSeen = now(); commit(); return res(200, { ok: true }); }
+      if (path.startsWith('/bot/')) return botUser(path, method, body, u);
       if (path === '/me') { u.lastSeen = now(); commit(); return res(200, { user: pub(u), viewed: u.viewed || {}, votes: u.votes || {} }); }
       if (path === '/profile') {
         if (body.name !== undefined) u.name = clean(body.name, 60) || u.name;
@@ -85,11 +88,18 @@
     if (path.startsWith('/admin/')) {
       if (auth !== 'admin') return res(401, { error: 'Admin login needed.' });
       const mailInfo = { connected: true, provider: 'Demo inbox (preview)', from: 'noreply@fleetroot.example' };
-      if (path === '/admin/users' && method === 'GET') return res(200, { users: Object.values(db.users).map(pub).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+      if (path === '/admin/users' && method === 'GET') return res(200, { users: Object.values(db.users).map((u) => ({ ...pub(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
       if (path === '/admin/settings') {
-        if (method === 'PATCH') { if (body.allowSignup !== undefined) s.allowSignup = !!body.allowSignup; if (body.modules) Object.assign(s.modules, body.modules); commit(); }
-        return res(200, { ...s, mail: mailInfo });
+        if (method === 'PATCH') { if (body.allowSignup !== undefined) s.allowSignup = !!body.allowSignup; if (body.modules) Object.assign(s.modules, body.modules);
+          if (body.bot) { const b = botSet(); if (body.bot.enabled !== undefined) b.enabled = !!body.bot.enabled; if (body.bot.dailyLimit !== undefined) b.dailyLimit = Math.max(0, Math.min(1000, parseInt(body.bot.dailyLimit, 10) || 0)); if (body.bot.model !== undefined) b.model = clean(body.bot.model, 60) || 'claude-sonnet-5-5'; s.bot = b; }
+          commit(); }
+        return res(200, { ...s, bot: botSet(), mail: mailInfo, ai: { sharedKey: true, encKey: true } });
       }
+      if (path === '/admin/bot/usage') return res(200, { days: db.botUsage || {} });
+      const bm = path.match(/^\/admin\/users\/([^/]+)\/(chats|logins)$/);
+      if (bm) { const u = db.users[bm[1]]; if (!u) return res(404, { error: 'Customer not found.' });
+        if (bm[2] === 'logins') return res(200, { logins: u.loginLog || [] });
+        return res(200, { chats: Object.values((db.botChats || {})[u.id] || {}).sort((a, b) => (b.updated || '').localeCompare(a.updated || '')) }); }
       if (path === '/admin/stats') return res(200, { stats: db.stats });
       if (path === '/admin/test-mail') { mail(clean(body.to, 100), 'Fleetroot Knowledge Base: test email', '', ''); return res(200, { ok: true }); }
       if (path === '/admin/users' && method === 'POST') {
@@ -103,11 +113,88 @@
       if (u) {
         if (m[2] === '/send-reset') { sendReset(u); return res(200, { ok: true }); }
         if (m[2] === '/resend-verify') { sendVerify(u); return res(200, { ok: true }); }
-        if (method === 'PATCH') { if (body.active !== undefined) u.active = !!body.active; if (body.verified) { u.verified = true; u.verifiedAt = now(); } commit(); return res(200, { user: pub(u) }); }
-        if (method === 'DELETE') { delete db.users[u.id]; commit(); return res(200, { ok: true }); }
+        if (method === 'PATCH') { if (body.active !== undefined) u.active = !!body.active; if (body.verified) { u.verified = true; u.verifiedAt = now(); }
+          if (body.botOff !== undefined) u.botOff = !!body.botOff;
+          if (body.botLimit !== undefined) { if (body.botLimit === null || body.botLimit === '') delete u.botLimit; else u.botLimit = Math.max(0, Math.min(1000, parseInt(body.botLimit, 10) || 0)); }
+          if (body.resetBot) delete u.bot; if (body.signOut) u.sv = (u.sv || 0) + 1;
+          commit(); return res(200, { user: pub(u) }); }
+        if (method === 'DELETE') { delete db.users[u.id]; if (db.botChats) delete db.botChats[u.id]; commit(); return res(200, { ok: true }); }
       }
     }
     return res(404, { error: 'Not found.' });
+  }
+
+  /* ---------------- ChatBot (preview): the real bot code runs in the browser against a pretend Fleetroot account ---------------- */
+  const TZS = ['Asia/Dubai', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Kuwait', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Kolkata', 'Africa/Cairo', 'Europe/London', 'UTC'];
+  const PRODUCTS = ['fleet', 'delivery', 'commute'];
+  const botSet = () => ({ enabled: true, dailyLimit: 20, model: 'claude-sonnet-5-5', ...(db.settings.bot || {}) });
+  const day = () => new Date().toISOString().slice(0, 10);
+  const usageOf = (u) => ((db.botUsage || {})[day()] || {})[u.id] || {};
+  function botStatus(u) {
+    const b = u.bot || {}, bs = botSet(), us = usageOf(u);
+    return { configured: !!b.frHint, server: b.server || 'live', timezone: b.tz || 'Asia/Dubai', products: b.products || PRODUCTS, fleetrootKey: b.frHint || '', ownAi: !!b.aiHint, aiKey: b.aiHint || '', configuredAt: b.at || null,
+      off: !!u.botOff, enabled: bs.enabled && !u.botOff, limit: u.botLimit ?? bs.dailyLimit, limitCustom: u.botLimit != null, sharedAi: true, usedToday: us.ai || 0, ownUsedToday: us.aiOwn || 0, menuToday: us.menu || 0, lastUsed: b.lastUsed || null };
+  }
+  const JOBS = {};
+  let MODS = null;
+  async function mods() {
+    if (MODS) return MODS;
+    const [fleetroot, service, agent, mock] = await Promise.all(['fleetroot', 'service', 'agent', 'mock-fleetroot'].map((n) => import(base + 'js/bot/' + n + '.js')));
+    return (MODS = { fleetroot, service, agent, mock });
+  }
+  const last4 = (k) => '••••' + String(k).slice(-4);
+  async function botUser(path, method, body, u) {
+    const bs = botSet();
+    if (path === '/bot/config' && method === 'GET') return res(200, { bot: botStatus(u), servers: ['live', 'demo'], timezones: TZS, products: PRODUCTS, globalOff: !bs.enabled });
+    if (path === '/bot/config' && method === 'PUT') {
+      const b = { ...(u.bot || {}) }; const fr = String(body.fleetrootKey || '').trim(), ai = String(body.aiKey || '').trim();
+      if (!fr && !b.frHint) return res(400, { error: 'Paste your Fleetroot API key.' });
+      if (fr && fr.length < 10) return res(400, { error: 'That does not look like a Fleetroot API key. Copy it again from Setting → Integrations → API Key.' });
+      if (/wrong|bad|test0/i.test(fr)) return res(400, { error: 'Fleetroot did not accept this API key. Copy it again from Setting → Integrations → API Key, and check you picked the right server.' });
+      if (ai && !/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(ai)) return res(400, { error: 'That does not look like a Claude API key. It starts with sk-ant-.' });
+      // the preview keeps only the last 4 characters; the live site stores keys encrypted on the server
+      if (fr) b.frHint = last4(fr); if (ai) b.aiHint = last4(ai); if (body.clearAiKey) delete b.aiHint;
+      Object.assign(b, { server: body.server === 'demo' ? 'demo' : 'live', tz: TZS.includes(body.timezone) ? body.timezone : 'Asia/Dubai', products: (body.products || PRODUCTS).filter((p) => PRODUCTS.includes(p)), at: now() });
+      u.bot = b; commit(); return res(200, { bot: botStatus(u), check: { ok: true, vehicles: 12 } });
+    }
+    if (path === '/bot/config' && method === 'DELETE') { delete u.bot; commit(); return res(200, { bot: botStatus(u) }); }
+    if (path === '/bot/run' && method === 'POST') {
+      if (!bs.enabled) return res(403, { error: 'The ChatBot is switched off at the moment.' });
+      if (u.botOff) return res(403, { error: 'The ChatBot is switched off for your account. Contact Fleetroot support.' });
+      if (!u.bot?.frHint) return res(409, { error: 'Set up the ChatBot first.', setup: true });
+      const st = botStatus(u);
+      if (body.kind === 'ask' && !st.ownAi) { if (st.limit <= 0) return res(403, { error: "Typed questions aren't included in your plan. Use the menu buttons, or add your own Claude API key in ChatBot settings.", needKey: true }); if (st.usedToday >= st.limit) return res(429, { error: `You've used today's ${st.limit} AI questions. The menu buttons still work, and AI questions reset tomorrow.`, needKey: true }); }
+      const id = rand().slice(0, 16); const session = /^[A-Za-z0-9_-]{8,40}$/.test(body.session || '') ? body.session : rand().slice(0, 12);
+      JOBS[id] = { status: 'running' };
+      runJob(u, body, session).then((r) => (JOBS[id] = { status: 'done', result: r }), (e) => { console.error(e); JOBS[id] = { status: 'error', error: e.message || 'Something went wrong.' }; });
+      return res(202, { job: id, session });
+    }
+    const jm = path.match(/^\/bot\/job\/(.+)$/);
+    if (jm) { const j = JOBS[jm[1]]; return j ? res(200, j) : res(404, { error: 'Not found.' }); }
+    return res(404, { error: 'Not found.' });
+  }
+  async function runJob(u, body, session) {
+    const M = await mods();
+    const fr = new M.fleetroot.FleetrootClient({ apiKey: 'preview', baseUrl: 'http://demoapi.fleetroot.com', timezone: u.bot.tz || 'Asia/Dubai', fetchImpl: M.mock.mockFetch });
+    const saveFile = async (name, bytes) => URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    let result;
+    if (body.kind === 'ask') {
+      const q = String(body.message || '').trim();
+      const hits = M.agent.searchGuides(window.KB, q, 3, '');
+      result = { reply: `**Preview:** typed questions are not sent to AI here. On the live site, Claude reads your Fleetroot account and answers this, with tables and Excel files when useful.\n\n${hits.length ? 'Guides that may help:\n' + hits.map((h) => `- [${h.title}](#${h.url.split('#')[1]}) (${h.product})`).join('\n') : 'Try the menu buttons for reports.'}`, downloads: [] };
+    } else {
+      result = await M.service.runRequest({ kind: body.kind, input: body, fr, saveFile, getKB: async () => window.KB, products: u.bot.products, userName: u.name });
+    }
+    if (body.kind !== 'options') {
+      const d = day(); db.botUsage = db.botUsage || {}; const all = (db.botUsage[d] = db.botUsage[d] || {}); const us = (all[u.id] = all[u.id] || {});
+      if (body.kind === 'menu') us.menu = (us.menu || 0) + 1; else if (u.bot.aiHint) us.aiOwn = (us.aiOwn || 0) + 1; else us.ai = (us.ai || 0) + 1;
+      const turn = body.kind === 'ask' ? { at: now(), kind: 'ai', q: body.message, a: result.reply, own: !!u.bot.aiHint, tokens: 0 } : { at: now(), kind: 'menu', q: body.label || body.item, a: result.error || [result.title, ...(result.summary || [])].join('\n'), rows: result.row_count || 0 };
+      db.botChats = db.botChats || {}; const mine = (db.botChats[u.id] = db.botChats[u.id] || {});
+      const c = (mine[session] = mine[session] || { id: session, started: now(), turns: [] }); c.turns.push(turn); c.turns = c.turns.slice(-60); c.updated = turn.at;
+      u.bot.lastUsed = turn.at; commit();
+      const st = botStatus(u); result.ai_left = st.ownAi ? null : Math.max(0, st.limit - st.usedToday);
+    }
+    return result;
   }
 
   const realFetch = window.fetch.bind(window);

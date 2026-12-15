@@ -31,10 +31,14 @@
       const h = { 'content-type': 'application/json' }; const t = API.token(); if (t) h.authorization = 'Bearer ' + t;
       let r; try { r = await fetch('/api' + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); } catch (e) { throw new Error('Can\'t reach the server. Check your internet connection.'); }
       let d = {}; try { d = await r.json(); } catch (e) {}
+      if (r.status === 401 && t && !['/login', '/me'].includes(path)) { expired(); }
       if (!r.ok) { const er = new Error(d.error || 'Something went wrong. Please try again.'); er.data = d; er.status = r.status; throw er; }
       return d;
     },
   };
+  // the session ended elsewhere (for example the admin signed this account out)
+  let expiring = false;
+  function expired() { if (expiring) return; expiring = true; setTimeout(() => { expiring = false; store.set('fr-kb-token', null); ME = null; window.FRBot && window.FRBot.unmount(); authView('signin', '<p class="banner">Your session has ended. Please sign in again.</p>'); }, 0); }
   function toast(msg, bad) { const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
 
   let ME = null, VIEWED = {}, VOTES = {}, CONFIG = { allowSignup: true, modules: { fleet: true } }, MODULE = 'fleet', player = null;
@@ -135,7 +139,13 @@
     try { const d = await API.call('/me'); ME = d.user; VIEWED = d.viewed || {}; VOTES = d.votes || {}; }
     catch (x) { store.set('fr-kb-token', null); return authView('signin', x.status === 401 ? '' : `<p class="banner bad">${esc(x.message)}</p>`); }
     if (!CONFIG.modules[MODULE]) MODULE = Object.keys(CONFIG.modules).find((k) => CONFIG.modules[k]) || 'fleet';
-    shell(); route();
+    shell(); route(); heartbeat();
+  }
+  // tells the admin page who is online; only while the tab is open and visible
+  let beat = null;
+  function heartbeat() {
+    clearInterval(beat);
+    beat = setInterval(() => { if (ME && document.visibilityState === 'visible') API.call('/ping', { method: 'POST' }).catch(() => {}); }, 60_000);
   }
   function shell() {
     const initials = (ME.name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -147,7 +157,7 @@
           <label class="toggle" title="Show or hide the Arabic text"><input type="checkbox" id="artog" ${AR() ? 'checked' : ''}><span class="lbl">العربية</span></label>
           <div class="menuwrap"><button type="button" class="avatar" id="me" aria-label="Your account">${esc(initials)}</button>
           <div class="menu" hidden><div class="who"><b>${esc(ME.name)}</b><small>${esc(ME.email)}</small></div>
-          <button type="button" data-a="profile">Profile and password</button><a href="https://track.fleetroot.com/" target="_blank" rel="noopener">Open Fleetroot ↗</a><button type="button" data-a="out">Sign out</button></div></div>
+          <button type="button" data-a="profile">Profile and password</button>${window.FRBot ? '<button type="button" data-a="bot">ChatBot settings</button>' : ''}<a href="https://track.fleetroot.com/" target="_blank" rel="noopener">Open Fleetroot ↗</a><button type="button" data-a="out">Sign out</button></div></div>
         </div></div></header>
       <div class="shell"><aside class="rail" id="rail"></aside><main class="main" id="main"></main></div>`;
     $('#artog').onchange = (e) => { store.set('fr-kb-ar', e.target.checked ? '1' : '0'); document.body.classList.toggle('noar', !e.target.checked); player && player.refresh(); };
@@ -155,10 +165,11 @@
     const menu = $('.menu');
     $('#me').onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; };
     document.addEventListener('click', (e) => { if (!e.target.closest('.menuwrap')) menu.hidden = true; if (!e.target.closest('.search')) $('.results').hidden = true; });
-    $$('.menu [data-a]').forEach((b) => (b.onclick = () => { menu.hidden = true; b.dataset.a === 'out' ? signOut() : profile(); }));
+    $$('.menu [data-a]').forEach((b) => (b.onclick = () => { menu.hidden = true; const a = b.dataset.a; a === 'out' ? signOut() : a === 'bot' ? window.FRBot.open('settings') : profile(); }));
     $('#navbtn').onclick = () => $('#rail').classList.toggle('open');
     wireSearch();
     rail();
+    window.FRBot && window.FRBot.mount({ api: API, me: ME, toast });
   }
   function rail() {
     const r = $('#rail');
@@ -186,9 +197,10 @@
     const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(ing|ed|es|s)$/, '') || w;
     const has = (text, a) => /[^\x00-\x7f]/.test(a) ? text.includes(a) : new RegExp('(^|[^a-z0-9])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(text);
     const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ');
-    q.oninput = () => {
-      const v = norm(q.value).trim();
-      if (!v) { box.hidden = true; return; }
+    // shared with the ChatBot's "How do I…?" button
+    const find = (raw) => {
+      const v = norm(raw).trim();
+      if (!v) return [];
       let words = v.split(/\s+/).filter((w) => w && !STOP.has(w));
       if (!words.length) words = v.split(/\s+/).filter(Boolean);
       const scored = KB.topics.filter((t) => CONFIG.modules[t.module]).map((t) => {
@@ -209,7 +221,12 @@
       }).filter((h) => h.matched);
       // prefer guides that cover every topic word; fall back to partial matches
       const full = scored.filter((h) => !h.nounMiss);
-      const hits = (full.length ? full : scored).sort((a, b) => b.score - a.score).slice(0, 8).map((h) => h.t);
+      return (full.length ? full : scored).sort((a, b) => b.score - a.score).slice(0, 8).map((h) => h.t);
+    };
+    window.FRsearch = find;
+    q.oninput = () => {
+      if (!norm(q.value).trim()) { box.hidden = true; return; }
+      const hits = find(q.value);
       box.innerHTML = hits.length ? hits.map((t) => `<a href="#${t.id}"><b>${esc(t.t.en)}</b><small>${esc(KB.groups[t.group].en)} · ${esc(t.sum.en)}</small></a>`).join('') : '<p class="muted" style="padding:12px">No guides match. Try another word.</p>';
       box.hidden = false;
       $$('a', box).forEach((a) => (a.onclick = () => { box.hidden = true; q.value = ''; }));
@@ -316,7 +333,7 @@
       };
     });
   }
-  function signOut() { store.set('fr-kb-token', null); ME = null; location.hash = ''; authView('signin', '<p class="banner">You are signed out.</p>'); }
+  function signOut() { window.FRBot && window.FRBot.unmount(); store.set('fr-kb-token', null); ME = null; location.hash = ''; authView('signin', '<p class="banner">You are signed out.</p>'); }
 
   /* ---------------- boot ---------------- */
   (async function boot() {

@@ -48,7 +48,7 @@
   }
   async function dash() {
     root.innerHTML = `<header class="bar"><div class="wrap">${LOGO}<span class="tag">Admin</span>
-      <nav class="tabsnav"><button type="button" data-t="customers">Customers</button><button type="button" data-t="guides">Guides</button><button type="button" data-t="settings">Settings</button></nav>
+      <nav class="tabsnav"><button type="button" data-t="customers">Customers</button><button type="button" data-t="chatbot">ChatBot</button><button type="button" data-t="guides">Guides</button><button type="button" data-t="settings">Settings</button></nav>
       <div class="right"><a class="mini" href="/help" target="_blank" rel="noopener">Customer site ↗</a><button type="button" class="mini" id="lo">Log out</button></div></div></header>
       <main class="wrap adm"><p class="muted">Loading…</p></main>`;
     $('#lo').onclick = () => { st.set('fr-kb-admin', null); login(); };
@@ -61,7 +61,7 @@
   }
   function render() {
     $$('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB));
-    ({ customers, guides, settings })[TAB]();
+    ({ customers, chatbot, guides, settings })[TAB]();
   }
 
   /* ---------- customers ---------- */
@@ -69,15 +69,16 @@
     const now = Date.now();
     const confirmed = USERS.filter((u) => u.verified).length, waiting = USERS.filter((u) => !u.verified).length;
     const active = USERS.filter((u) => u.lastSeen && now - new Date(u.lastSeen) < 7 * 864e5).length;
-    const list = USERS.filter((u) => (SHOW === 'all' || (SHOW === 'confirmed' && u.verified && u.active) || (SHOW === 'waiting' && !u.verified) || (SHOW === 'off' && !u.active))
+    const online = USERS.filter((u) => u.online).length;
+    const list = USERS.filter((u) => (SHOW === 'all' || (SHOW === 'online' && u.online) || (SHOW === 'confirmed' && u.verified && u.active) || (SHOW === 'waiting' && !u.verified) || (SHOW === 'off' && !u.active))
       && (!FILTER || `${u.name} ${u.email} ${u.company} ${u.phone}`.toLowerCase().includes(FILTER)));
     $('.adm').innerHTML = `<div class="head"><div><h1>Customers</h1><p class="muted">People who signed up to the knowledge base.</p></div><button type="button" class="btn" id="add">＋ Add a customer</button></div>
       ${!SETTINGS.mail.connected ? '<p class="banner warn"><b>Email sending is not connected.</b> New customers can\'t receive their confirmation link yet. Confirm them by hand below, or connect email in <button type="button" class="linkbtn" id="gos">Settings</button>.</p>' : ''}
-      <div class="statgrid"><div><b>${USERS.length}</b><span>customers</span></div><div><b>${confirmed}</b><span>email confirmed</span></div><div><b>${waiting}</b><span>waiting for confirmation</span></div><div><b>${active}</b><span>active in the last 7 days</span></div></div>
+      <div class="statgrid"><div><b>${online}</b><span><i class="dot on"></i>signed in now</span></div><div><b>${USERS.length}</b><span>customers</span></div><div><b>${confirmed}</b><span>email confirmed</span></div><div><b>${waiting}</b><span>waiting for confirmation</span></div><div><b>${active}</b><span>active in the last 7 days</span></div></div>
       <div class="filters"><div class="field"><label for="flt">Search</label><input id="flt" placeholder="Name, email, company or phone" value="${esc(FILTER)}"></div>
-        <div class="chips">${[['all', 'All'], ['confirmed', 'Confirmed'], ['waiting', 'Waiting'], ['off', 'Switched off']].map(([k, t]) => `<button type="button" data-s="${k}" class="${SHOW === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-      ${USERS.length ? `<div class="tblwrap"><table><thead><tr><th>Customer</th><th>Company · mobile</th><th>Status</th><th>Signed up</th><th>Last active</th><th class="num">Guides opened</th><th></th></tr></thead><tbody>
-        ${list.map(row).join('') || '<tr><td colspan="7" class="empty">No customers match.</td></tr>'}</tbody></table></div>` : '<div class="panel empty"><h2>No customers yet</h2><p>Share the website link. People who sign up and confirm their email appear here.</p></div>'}`;
+        <div class="chips">${[['all', 'All'], ['online', 'Online now'], ['confirmed', 'Confirmed'], ['waiting', 'Waiting'], ['off', 'Switched off']].map(([k, t]) => `<button type="button" data-s="${k}" class="${SHOW === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+      ${USERS.length ? `<div class="tblwrap"><table><thead><tr><th>Customer</th><th>Company · mobile</th><th>Status</th> <th>Signed up</th><th>Last active</th><th class="num">Sign-ins</th><th class="num">Guides opened</th><th></th></tr></thead><tbody>
+        ${list.map(row).join('') || '<tr><td colspan="8" class="empty">No customers match.</td></tr>'}</tbody></table></div>` : '<div class="panel empty"><h2>No customers yet</h2><p>Share the website link. People who sign up and confirm their email appear here.</p></div>'}`;
     $('#add').onclick = addCustomer;
     const g = $('#gos'); if (g) g.onclick = () => { TAB = 'settings'; render(); };
     const f = $('#flt'); f.oninput = () => { FILTER = f.value.toLowerCase().trim(); const p = f.selectionStart; customers(); const n = $('#flt'); n.focus(); n.setSelectionRange(p, p); };
@@ -87,19 +88,22 @@
   function row(u) {
     const status = !u.active ? '<span class="pill off">Switched off</span>' : u.verified ? '<span class="pill ok">Confirmed</span>' : '<span class="pill warn">Waiting for email</span>';
     return `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${esc(u.company || '–')}<small>${esc(u.phone || '')}</small></td><td>${status}</td>
-      <td>${fmt(u.createdAt)}</td><td>${ago(u.lastSeen)}</td><td class="num">${u.viewed}</td>
+      <td>${fmt(u.createdAt)}</td><td>${u.online ? '<span class="live"><i class="dot on"></i>Online now</span>' : ago(u.lastSeen)}</td>
+      <td class="num">${u.signins ? `<button type="button" class="linkbtn" data-a="logins" data-id="${u.id}" title="Sign-in history">${u.signins}</button>` : '0'}</td><td class="num">${u.viewed}</td>
       <td><div class="acts">${!u.verified ? `<button type="button" class="mini" data-a="verify" data-id="${u.id}">Confirm</button><button type="button" class="mini" data-a="resend" data-id="${u.id}">Resend email</button>` : `<button type="button" class="mini" data-a="reset" data-id="${u.id}">Send password link</button>`}
-      <button type="button" class="mini" data-a="toggle" data-id="${u.id}">${u.active ? 'Switch off' : 'Switch on'}</button><button type="button" class="mini danger" data-a="del" data-id="${u.id}">Delete</button></div></td></tr>`;
+      ${u.verified && u.signins ? `<button type="button" class="mini" data-a="signout" data-id="${u.id}">Sign out</button>` : ''}<button type="button" class="mini" data-a="toggle" data-id="${u.id}">${u.active ? 'Switch off' : 'Switch on'}</button><button type="button" class="mini danger" data-a="del" data-id="${u.id}">Delete</button></div></td></tr>`;
   }
   async function act(a, id) {
     const u = USERS.find((x) => x.id === id); if (!u) return;
     try {
+      if (a === 'logins') return logins(u);
+      if (a === 'signout') { if (!(await confirmBox('Sign this customer out?', `<b>${esc(u.name)}</b> is signed out on every device straight away. They can sign in again with their password.`, 'Sign out'))) return; await API.call('/admin/users/' + id, { method: 'PATCH', body: { signOut: true } }); toast('Customer signed out'); }
       if (a === 'verify') { if (!(await confirmBox('Confirm this customer?', `Mark <b>${esc(u.email)}</b> as confirmed so they can sign in without clicking the email link.`, 'Confirm'))) return; await API.call('/admin/users/' + id, { method: 'PATCH', body: { verified: true } }); toast('Customer confirmed'); }
       if (a === 'resend') { await API.call(`/admin/users/${id}/resend-verify`, { method: 'POST' }); toast('Confirmation email sent'); }
       if (a === 'reset') { await API.call(`/admin/users/${id}/send-reset`, { method: 'POST' }); toast('Password link sent to ' + u.email); }
       if (a === 'toggle') { await API.call('/admin/users/' + id, { method: 'PATCH', body: { active: !u.active } }); toast(u.active ? 'Account switched off' : 'Account switched on'); }
       if (a === 'del') { if (!(await confirmBox('Delete this customer?', `<b>${esc(u.name)}</b> (${esc(u.email)}) will lose access and their history is removed. They can sign up again later.`, 'Delete', true))) return; await API.call('/admin/users/' + id, { method: 'DELETE' }); toast('Customer deleted'); }
-      await load(); customers();
+      if (a !== 'logins') { await load(); customers(); }
     } catch (x) { toast(x.message, true); }
   }
   function addCustomer() {
@@ -116,6 +120,81 @@
           close(); toast(d.mailed ? 'Customer added and emailed' : 'Customer added. Email is not connected, so send them a password link later.', !d.mailed); await load(); customers(); }
         catch (x) { $('.formerr', m).textContent = x.message; }
       };
+    });
+  }
+
+  const when = (s) => (s ? new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–');
+  function logins(u) {
+    modal(`<h2>Sign-in history</h2><p class="muted" style="font-size:14px">${esc(u.name)} · ${esc(u.email)}. The last 20 sign-ins.</p><div id="lg"><p class="muted">Loading…</p></div>
+      <div class="mrow"><button type="button" class="btn ghost" data-close>Close</button></div>`, async (m) => {
+      try { const d = await API.call(`/admin/users/${u.id}/logins`);
+        $('#lg', m).innerHTML = d.logins.length ? `<div class="tblwrap"><table style="min-width:0"><thead><tr><th>When</th><th>Device</th><th>Network</th></tr></thead><tbody>${d.logins.map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.device || '–')}</td><td>${esc(l.ip || '–')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No sign-ins recorded yet.</p>'; }
+      catch (x) { $('#lg', m).innerHTML = `<p class="banner bad">${esc(x.message)}</p>`; }
+    });
+  }
+
+  /* ---------- ChatBot ---------- */
+  let USAGE = null, BOTF = '';
+  async function chatbot() {
+    const bs = SETTINGS.bot || {}, ai = SETTINGS.ai || {};
+    const people = USERS.filter((u) => u.verified);
+    const set = people.filter((u) => u.bot?.configured);
+    const today = USERS.reduce((a, u) => a + (u.bot?.usedToday || 0) + (u.bot?.ownUsedToday || 0), 0);
+    const menu = USERS.reduce((a, u) => a + (u.bot?.menuToday || 0), 0);
+    const list = people.filter((u) => !BOTF || `${u.name} ${u.email} ${u.company}`.toLowerCase().includes(BOTF));
+    $('.adm').innerHTML = `<div class="head"><div><h1>ChatBot</h1><p class="muted">Each customer connects the ChatBot with their own Fleetroot API key. Menu buttons are free; typed questions use AI.</p></div></div>
+      ${!bs.enabled ? '<p class="banner warn"><b>The ChatBot is switched off for everyone.</b> Switch it on in <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
+      ${!ai.sharedKey ? '<p class="banner warn"><b>No shared AI key yet.</b> Customers can use the menu buttons, and typed questions work only for customers who add their own Claude key. See <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
+      <div class="statgrid"><div><b>${set.length}</b><span>set up of ${people.length} customers</span></div><div><b>${today}</b><span>AI questions today</span></div><div><b>${menu}</b><span>menu reports today</span></div><div><b>${bs.dailyLimit ?? 20}</b><span>default AI questions a day</span></div></div>
+      <div class="filters"><div class="field"><label for="bflt">Search</label><input id="bflt" placeholder="Name, email or company" value="${esc(BOTF)}"></div></div>
+      <div class="tblwrap"><table><thead><tr><th>Customer</th><th>Connection</th><th>ChatBot</th><th>AI questions a day</th><th>Used today</th><th>Last used</th><th></th></tr></thead><tbody>
+      ${list.map(botRow).join('') || '<tr><td colspan="7" class="empty">No confirmed customers yet.</td></tr>'}</tbody></table></div>
+      <section class="panel"><h2>Last 14 days</h2><div id="usage"><p class="muted">Loading…</p></div></section>`;
+    $$('[data-go]').forEach((b) => (b.onclick = () => { TAB = b.dataset.go; render(); }));
+    const f = $('#bflt'); f.oninput = () => { BOTF = f.value.toLowerCase().trim(); const p = f.selectionStart; chatbot(); const n = $('#bflt'); n.focus(); n.setSelectionRange(p, p); };
+    $$('[data-bon]').forEach((i) => (i.onchange = () => botPatch(i.dataset.bon, { botOff: !i.checked }, i.checked ? 'ChatBot switched on' : 'ChatBot switched off', i)));
+    $$('[data-lim]').forEach((i) => (i.onchange = () => { const v = i.value.trim(); botPatch(i.dataset.lim, { botLimit: v === '' ? null : v }, v === '' ? 'Back to the default limit' : 'Limit saved'); }));
+    $$('[data-b]').forEach((b) => (b.onclick = () => botAct(b.dataset.b, b.dataset.id)));
+    try { USAGE = USAGE || (await API.call('/admin/bot/usage')).days; usageTable(); } catch (x) { $('#usage').innerHTML = `<p class="banner bad">${esc(x.message)}</p>`; }
+  }
+  function botRow(u) {
+    const b = u.bot || {};
+    const conn = b.configured ? `<span class="pill ok">Connected</span><small>${b.server === 'demo' ? 'Demo server' : 'Live'} · key ${esc(b.fleetrootKey)} · ${esc(b.timezone)}</small>${b.ownAi ? `<small>Own Claude key ${esc(b.aiKey)}</small>` : ''}` : '<span class="pill warn">Not set up</span>';
+    const lim = b.ownAi ? '<small>Own key: up to 300</small>' : '';
+    return `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${conn}</td>
+      <td><label class="toggle" title="ChatBot on or off for this customer"><input type="checkbox" data-bon="${u.id}" ${b.off ? '' : 'checked'} aria-label="ChatBot for ${esc(u.name)}"></label></td>
+      <td><input class="limin" type="number" min="0" max="1000" inputmode="numeric" data-lim="${u.id}" value="${b.limitCustom ? b.limit : ''}" placeholder="${(SETTINGS.bot || {}).dailyLimit ?? 20} (default)" aria-label="Daily AI questions for ${esc(u.name)}">${lim}</td>
+      <td class="num">${b.usedToday || 0} AI${b.ownUsedToday ? ` + ${b.ownUsedToday} own` : ''}<small>${b.menuToday || 0} menu</small></td>
+      <td>${b.lastUsed ? ago(b.lastUsed) : '–'}</td>
+      <td><div class="acts"><button type="button" class="mini" data-b="chats" data-id="${u.id}">View chats</button>${b.configured ? `<button type="button" class="mini danger" data-b="reset" data-id="${u.id}">Reset keys</button>` : ''}</div></td></tr>`;
+  }
+  async function botPatch(id, body, msg, input) {
+    try { await API.call('/admin/users/' + id, { method: 'PATCH', body }); toast(msg); await load(); chatbot(); }
+    catch (x) { if (input) input.checked = !input.checked; toast(x.message, true); }
+  }
+  async function botAct(a, id) {
+    const u = USERS.find((x) => x.id === id); if (!u) return;
+    if (a === 'chats') return chats(u);
+    if (a === 'reset' && (await confirmBox('Reset ChatBot keys?', `The saved Fleetroot and Claude keys for <b>${esc(u.name)}</b> are deleted. They have to set up the ChatBot again.`, 'Reset keys', true))) botPatch(id, { resetBot: true }, 'Keys removed');
+  }
+  function usageTable() {
+    const name = Object.fromEntries(USERS.map((u) => [u.id, u.name]));
+    const days = Object.keys(USAGE || {}).sort().reverse().slice(0, 14);
+    if (!days.length) { $('#usage').innerHTML = '<p class="muted">No ChatBot use yet.</p>'; return; }
+    $('#usage').innerHTML = `<div class="tblwrap"><table style="min-width:560px"><thead><tr><th>Day</th><th class="num">AI questions</th><th class="num">With own key</th><th class="num">Menu reports</th><th class="num">AI tokens (in / out)</th><th>Most active</th></tr></thead><tbody>
+      ${days.map((d) => { const v = Object.entries(USAGE[d]); const t = (k) => v.reduce((a, [, x]) => a + (x[k] || 0), 0);
+        const tot = (x) => (x.ai || 0) + (x.aiOwn || 0) + (x.menu || 0); const top = [...v].sort((a, b) => tot(b[1]) - tot(a[1]))[0];
+        return `<tr><td>${fmt(d)}</td><td class="num">${t('ai')}</td><td class="num">${t('aiOwn')}</td><td class="num">${t('menu')}</td><td class="num">${t('tin').toLocaleString()} / ${t('tout').toLocaleString()}</td><td>${esc(name[top?.[0]] || '–')}</td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+  function chats(u) {
+    modal(`<h2>Chats · ${esc(u.name)}</h2><p class="muted" style="font-size:14px">The last 50 conversations, newest first. Keys are never stored in chats.</p><div id="ch"><p class="muted">Loading…</p></div>
+      <div class="mrow"><button type="button" class="btn ghost" data-close>Close</button></div>`, async (m) => {
+      m.querySelector('.modal').classList.add('wide');
+      try {
+        const d = await API.call(`/admin/users/${u.id}/chats`);
+        $('#ch', m).innerHTML = d.chats.length ? d.chats.map((c, i) => `<details class="chat" ${i ? '' : 'open'}><summary><b>${esc((c.turns[0]?.q || 'Chat').slice(0, 80))}</b><small>${when(c.started)} · ${c.turns.length} message${c.turns.length === 1 ? '' : 's'}</small></summary>
+          ${c.turns.map((t) => `<div class="turn"><div class="q"><span class="pill ${t.kind === 'ai' ? 'ok' : 'warn'}">${t.kind === 'ai' ? (t.own ? 'AI · own key' : 'AI') : 'Menu'}</span> ${esc(t.q)} <small>${when(t.at)}${t.tokens ? ` · ${t.tokens.toLocaleString()} tokens` : ''}${t.files ? ` · ${t.files} Excel` : ''}</small></div><div class="a">${esc(t.a || '')}</div></div>`).join('')}</details>`).join('') : '<p class="muted">No chats yet.</p>';
+      } catch (x) { $('#ch', m).innerHTML = `<p class="banner bad">${esc(x.message)}</p>`; }
     });
   }
 
@@ -138,6 +217,17 @@
         <label class="sw toggle"><span><b>Let people create their own account</b><small>Shows "Create account" on the website. People must confirm their email before they can sign in.</small></span><input type="checkbox" id="s-signup" ${SETTINGS.allowSignup ? 'checked' : ''}></label></section>
       <section class="panel"><h2>Modules shown to customers</h2>
         ${KB.modules.map((x) => `<label class="sw toggle"><span><b>${esc(x.name.en)}</b><small>${KB.topics.filter((t) => t.module === x.id).length} guides written</small></span><input type="checkbox" data-mod="${x.id}" ${SETTINGS.modules[x.id] ? 'checked' : ''}></label>`).join('')}</section>
+      <section class="panel"><h2>ChatBot</h2>
+        <label class="sw toggle"><span><b>ChatBot for customers</b><small>Shows the ChatBot button to signed-in customers. You can also switch it off for one customer in the ChatBot tab.</small></span><input type="checkbox" id="s-bot" ${SETTINGS.bot?.enabled ? 'checked' : ''}></label>
+        <form id="bf" class="botf"><div class="field"><label for="b-lim">AI questions a day per customer<span class="ar">default; 0 = menu only</span></label><input id="b-lim" type="number" min="0" max="1000" value="${SETTINGS.bot?.dailyLimit ?? 20}"></div>
+          <div class="field"><label for="b-model">AI model</label><input id="b-model" value="${esc(SETTINGS.bot?.model || '')}" spellcheck="false" maxlength="60"></div><button class="btn" type="submit">Save</button></form>
+        <p class="banner ${SETTINGS.ai?.sharedKey ? 'ok' : 'warn'}">${SETTINGS.ai?.sharedKey ? '<b>Shared AI key is set.</b> Typed questions are billed to your Claude account, up to the daily limit above. Customers who add their own Claude key are billed on their key instead.' : '<b>No shared AI key.</b> Only customers who add their own Claude key can ask typed questions. The menu buttons work for everyone.'}</p>
+        ${SETTINGS.ai?.encKey ? '' : '<p class="banner warn"><b>Set your own encryption key.</b> Customer keys are encrypted with a key made from your session secret. Add <code>BOT_ENCRYPTION_KEY</code> before customers set up the ChatBot; changing it later means they must set it up again.</p>'}
+        <div class="setup"><b>Environment variables (Netlify → Site configuration → Environment variables)</b><ol>
+          <li><code>ANTHROPIC_API_KEY</code>: your Claude API key from <b>console.anthropic.com</b>, for the shared daily AI questions.</li>
+          <li><code>BOT_ENCRYPTION_KEY</code>: any long random text (40+ characters). It encrypts the customers' saved keys.</li>
+          <li><code>SITE_URL</code>: the site's address, for example <code>https://help.fleetroot.com</code>. Background jobs use it.</li>
+          <li>Redeploy the site after adding them.</li></ol></div></section>
       <section class="panel"><h2>Email sending</h2>
         ${m.connected ? `<p class="banner ok"><b>Connected</b> through ${esc(m.provider)}${m.from ? `, sending from <b>${esc(m.from)}</b>` : ''}.</p>
           <form id="tm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="field" style="flex:1;min-width:220px"><label for="t-to">Send a test email to</label><input id="t-to" type="email" required></div><button class="btn" type="submit">Send test</button></form>`
@@ -150,6 +240,8 @@
             <li>Redeploy the site. This page then shows <b>Connected</b>, and you can send a test email.</li></ol></div>`}
       </section>`;
     $('#s-signup').onchange = (e) => save({ allowSignup: e.target.checked }, e.target.checked ? 'Sign-up is open' : 'Sign-up is closed', e.target);
+    $('#s-bot').onchange = (e) => save({ bot: { enabled: e.target.checked } }, e.target.checked ? 'ChatBot switched on' : 'ChatBot switched off', e.target);
+    $('#bf').onsubmit = async (e) => { e.preventDefault(); try { SETTINGS = await API.call('/admin/settings', { method: 'PATCH', body: { bot: { dailyLimit: +$('#b-lim').value, model: $('#b-model').value.trim() } } }); toast('ChatBot settings saved'); } catch (x) { toast(x.message, true); } };
     $$('[data-mod]').forEach((i) => (i.onchange = () => save({ modules: { [i.dataset.mod]: i.checked } }, i.checked ? 'Module shown to customers' : 'Module hidden', i)));
     const tm = $('#tm'); if (tm) tm.onsubmit = async (e) => { e.preventDefault(); try { await API.call('/admin/test-mail', { method: 'POST', body: { to: $('#t-to').value } }); toast('Test email sent'); } catch (x) { toast(x.message, true); } };
   }

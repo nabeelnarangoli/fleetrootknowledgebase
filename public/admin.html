@@ -57,6 +57,17 @@
   .modalbg { position: fixed; inset: 0; background: rgba(14,14,16,.45); display: grid; place-items: center; z-index: 60; padding: 16px; }
   .modal { width: 100%; max-width: 460px; max-height: 90vh; overflow: auto; background: var(--surface); border-radius: var(--r); padding: 24px; display: grid; gap: 14px; box-shadow: var(--shadow); }
   .modal h2 { font-size: 22px; } .mrow { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--line); margin-inline-end: 6px; vertical-align: 1px; } .dot.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-tint); }
+  .live { color: var(--ok); font-weight: 600; white-space: nowrap; }
+  .statgrid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .limin { width: 120px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; font: 14px var(--f-body); background: var(--surface); color: var(--ink); }
+  .botf { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; } .botf .field { flex: 1; min-width: 200px; }
+  .modal.wide { max-width: 760px; }
+  .chat { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; } .chat + .chat { margin-top: 8px; }
+  .chat summary { cursor: pointer; display: grid; gap: 2px; } .chat summary small { color: var(--muted); font-size: 13px; }
+  .turn { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; font-size: 14px; } .chat[open] summary { margin-bottom: 8px; }
+  .turn .q { font-weight: 600; } .turn .q small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; }
+  .turn .a { white-space: pre-wrap; color: var(--ink-2); background: var(--sunk); border-radius: 10px; padding: 8px 10px; max-height: 260px; overflow: auto; font-size: 13.5px; }
   @media (max-width: 760px) { .statgrid { grid-template-columns: 1fr 1fr; } .tabsnav { margin-inline-start: 0; } .bar .wrap { flex-wrap: wrap; padding-block: 8px; } .bar .right { margin-inline-start: auto; } }
 </style>
 </head>

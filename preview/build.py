@@ -4,6 +4,10 @@ src = pathlib.Path('public'); out = pathlib.Path('/home/claude/kbpreview')
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(src, out)
 shutil.copy('preview/preview-api.js', out / 'js/preview-api.js')
+# the ChatBot core runs in the browser in preview (.mjs -> .js so any host serves it as JavaScript)
+(out / 'js/bot').mkdir()
+for f in list(pathlib.Path('netlify/lib/bot').glob('*.mjs')) + [pathlib.Path('preview/mock-fleetroot.mjs')]:
+    (out / 'js/bot' / (f.stem + '.js')).write_text(re.sub(r"from '\./([\w-]+)\.mjs'", r"from './\1.js'", f.read_text()))
 def fix(t):
     t = re.sub(r'(["\'(])/(css|js|img)/', r'\1\2/', t)
     t = t.replace('href="/help?signup=1"', 'href="help.html?signup=1"').replace('href="/help"', 'href="help.html"').replace('href="/admin"', 'href="admin.html"').replace('href="/"', 'href="index.html"')

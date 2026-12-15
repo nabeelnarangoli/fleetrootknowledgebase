@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHandler } from './netlify/lib/handler.mjs';
+import { runJob } from './netlify/lib/bot-server.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(root, 'public');
@@ -19,10 +20,17 @@ function fileStore(name) {
     async get(k) { try { return JSON.parse(fs.readFileSync(f(k), 'utf8')); } catch { return null; } },
     async setJSON(k, v) { fs.writeFileSync(f(k), JSON.stringify(v)); },
     async delete(k) { try { fs.unlinkSync(f(k)); } catch {} },
-    async list() { return { blobs: fs.readdirSync(dir).filter((x) => x.endsWith('.json')).map((x) => ({ key: decodeURIComponent(x.slice(0, -5)) })) }; },
+    async list({ prefix = '' } = {}) { return { blobs: fs.readdirSync(dir).filter((x) => x.endsWith('.json')).map((x) => ({ key: decodeURIComponent(x.slice(0, -5)) })).filter((b) => b.key.startsWith(prefix)) }; },
+    async set(k, bytes, { metadata } = {}) { fs.writeFileSync(f(k) + '.bin', Buffer.from(bytes)); fs.writeFileSync(f(k) + '.meta', JSON.stringify(metadata || {})); },
+    async getWithMetadata(k) { try { const b = fs.readFileSync(f(k) + '.bin'); return { data: b.buffer.slice(b.byteOffset, b.byteOffset + b.length), metadata: JSON.parse(fs.readFileSync(f(k) + '.meta', 'utf8')) }; } catch { return null; } },
   };
 }
-const handler = createHandler({ getStore: fileStore, env: () => process.env });
+// ChatBot: BOT_MOCK=1 uses a pretend Fleetroot account with sample data instead of api.fleetroot.com
+const fleetrootFetch = process.env.BOT_MOCK ? (await import('./preview/mock-fleetroot.mjs')).mockFetch : undefined;
+const handler = createHandler({
+  getStore: fileStore, env: () => process.env, fleetrootFetch,
+  startJob: async (id, sig) => { setTimeout(() => runJob({ getStore: fileStore, env: () => process.env, jobId: id, sig, origin: `http://localhost:${PORT}`, fleetrootFetch }).catch(console.error), 10); },
+});
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 http.createServer(async (req, res) => {

@@ -4,12 +4,14 @@
 import crypto from 'node:crypto';
 import { sendMail, mailStatus } from './mail.mjs';
 import { verifyMail, resetMail } from './templates.mjs';
+import { botApi, botStatus, BOT_DEFAULTS, dayIn } from './bot-server.mjs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_BODY = 50_000;
 const DAY = 864e5;
 const MODULES = ['fleet', 'lastmile', 'school', 'orders'];
-const DEFAULT_SETTINGS = { allowSignup: true, modules: { fleet: true, lastmile: true, school: false, orders: false } };
+const DEFAULT_SETTINGS = { allowSignup: true, modules: { fleet: true, lastmile: true, school: false, orders: false }, bot: BOT_DEFAULTS };
+const ONLINE_MS = 3 * 60_000;
 
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra },
@@ -34,8 +36,15 @@ function safeEqual(a, b) {
 }
 const pwProblem = (pw) => (String(pw).length < 8 ? 'Use at least 8 characters for your password.' : String(pw).length > 100 ? 'That password is too long.' : '');
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const botInfo = (e) => ({ sharedKey: !!e.ANTHROPIC_API_KEY, encKey: !!e.BOT_ENCRYPTION_KEY });
+function device(ua) {
+  ua = String(ua || '');
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Unknown device';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return br ? `${br} on ${os}` : os;
+}
 
-export function createHandler({ getStore, env }) {
+export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
   const cfg = () => {
     const e = env();
     const admin = e.ADMIN_PASSWORD || '';
@@ -53,7 +62,7 @@ export function createHandler({ getStore, env }) {
     if (mac.length !== want.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(want))) return null;
     try { const p = JSON.parse(Buffer.from(body, 'base64url').toString()); return p.exp > Date.now() ? p : null; } catch { return null; }
   };
-  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, company: u.company || '', phone: u.phone || '', verified: !!u.verified, active: u.active !== false, createdAt: u.createdAt, verifiedAt: u.verifiedAt || null, lastSeen: u.lastSeen || null, logins: u.logins || 0, viewed: Object.keys(u.viewed || {}).length });
+  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, company: u.company || '', phone: u.phone || '', verified: !!u.verified, active: u.active !== false, createdAt: u.createdAt, verifiedAt: u.verifiedAt || null, lastSeen: u.lastSeen || null, logins: u.logins || 0, viewed: Object.keys(u.viewed || {}).length, online: !!u.lastSeen && Date.now() - new Date(u.lastSeen) < ONLINE_MS && (u.sv || 0) === (u.lastSv || 0) });
 
   return async function handle(req) {
     const { admin, secret, e } = cfg();
@@ -67,7 +76,7 @@ export function createHandler({ getStore, env }) {
     const meta = getStore('meta');
     const getSettings = async () => {
       const s = (await meta.get('settings', { type: 'json' })) || {};
-      return { ...DEFAULT_SETTINGS, ...s, modules: { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) } };
+      return { ...DEFAULT_SETTINGS, ...s, modules: { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) }, bot: { ...BOT_DEFAULTS, ...(s.bot || {}) } };
     };
     const ip = req.headers.get('x-nf-client-connection-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
     // simple fixed-window limiter kept in the meta store
@@ -113,6 +122,7 @@ export function createHandler({ getStore, env }) {
       try { body = text ? JSON.parse(text) : {}; } catch { return json(400, { error: 'Invalid request.' }); }
     }
     const auth = verify((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), secret);
+    const bot = botApi({ getStore, e, secret, origin, json, getSettings, meta, fleetrootFetch, startJob: startJob || (async () => { throw new Error('Background jobs are not set up.'); }) });
 
     try {
       /* ---------- public ---------- */
@@ -167,9 +177,10 @@ export function createHandler({ getStore, env }) {
         }
         if (!u.verified) return json(403, { error: 'Please confirm your email first. Open the link we sent to ' + u.email + '.', unverified: true });
         if (u.active === false) return json(403, { error: 'This account is switched off. Contact Fleetroot support.' });
-        u.fails = 0; u.lockUntil = 0; u.lastSeen = new Date().toISOString(); u.logins = (u.logins || 0) + 1;
+        u.fails = 0; u.lockUntil = 0; u.lastSeen = new Date().toISOString(); u.logins = (u.logins || 0) + 1; u.lastSv = u.sv || 0;
+        u.loginLog = [{ at: u.lastSeen, ip: ip === 'local' ? '' : ip.replace(/\.\d+$/, '.x').replace(/:[0-9a-f]*$/i, ':x'), device: device(req.headers.get('user-agent')) }, ...(u.loginLog || [])].slice(0, 20);
         await users.setJSON(u.id, u);
-        return json(200, { token: sign({ u: u.id, r: 'user', exp: Date.now() + 30 * DAY }, secret), user: publicUser(u) });
+        return json(200, { token: sign({ u: u.id, r: 'user', sv: u.sv || 0, exp: Date.now() + 30 * DAY }, secret), user: publicUser(u) });
       }
 
       if (path === '/forgot' && method === 'POST') {
@@ -191,13 +202,20 @@ export function createHandler({ getStore, env }) {
         return json(200, { ok: true, email: u.email });
       }
 
+      if (path.startsWith('/bot/file/') && method === 'GET') return (await bot.file(path, url)) || json(404, { error: 'Not found.' });
+
       /* ---------- signed-in customer ---------- */
-      if (path === '/me' || path === '/track' || path === '/profile') {
+      if (path === '/me' || path === '/track' || path === '/profile' || path === '/ping' || path.startsWith('/bot/')) {
         if (!auth || auth.r !== 'user') return json(401, { error: 'Please sign in again.' });
         const u = await users.get(auth.u, { type: 'json' });
-        if (!u || u.active === false || !u.verified) return json(401, { error: 'Please sign in again.' });
+        if (!u || u.active === false || !u.verified || (auth.sv || 0) !== (u.sv || 0)) return json(401, { error: 'Please sign in again.' });
+        if (path === '/ping' && method === 'POST') {
+          if (!u.lastSeen || Date.now() - new Date(u.lastSeen) > 50_000) { u.lastSeen = new Date().toISOString(); u.lastSv = u.sv || 0; await users.setJSON(u.id, u); }
+          return json(200, { ok: true });
+        }
+        if (path.startsWith('/bot/')) return (await bot.user(path, method, body, u, users)) || json(404, { error: 'Not found.' });
         if (path === '/me' && method === 'GET') {
-          u.lastSeen = new Date().toISOString(); await users.setJSON(u.id, u);
+          u.lastSeen = new Date().toISOString(); u.lastSv = u.sv || 0; await users.setJSON(u.id, u);
           return json(200, { user: publicUser(u), viewed: u.viewed || {}, votes: u.votes || {} });
         }
         if (path === '/profile' && method === 'PATCH') {
@@ -245,17 +263,27 @@ export function createHandler({ getStore, env }) {
         if (path === '/admin/users' && method === 'GET') {
           const { blobs } = await users.list();
           const out = [];
-          for (const b of blobs) { const u = await users.get(b.key, { type: 'json' }); if (u) out.push(publicUser(u)); }
+          const bs = (await getSettings()).bot; const usage = getStore('botusage');
+          for (const b of blobs) {
+            const u = await users.get(b.key, { type: 'json' }); if (!u) continue;
+            const us = u.bot ? await usage.get(`${dayIn(u.bot.tz)}/${u.id}`, { type: 'json' }) : null;
+            out.push({ ...publicUser(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u, bs, e, us) });
+          }
           out.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
           return json(200, { users: out });
         }
-        if (path === '/admin/settings' && method === 'GET') return json(200, { ...(await getSettings()), mail: mailStatus(e) });
+        if (path === '/admin/settings' && method === 'GET') return json(200, { ...(await getSettings()), mail: mailStatus(e), ai: botInfo(e) });
         if (path === '/admin/settings' && method === 'PATCH') {
           const cur = await getSettings();
           if (body.allowSignup !== undefined) cur.allowSignup = !!body.allowSignup;
           if (body.modules && typeof body.modules === 'object') for (const k of MODULES) if (body.modules[k] !== undefined) cur.modules[k] = !!body.modules[k];
+          if (body.bot && typeof body.bot === 'object') {
+            if (body.bot.enabled !== undefined) cur.bot.enabled = !!body.bot.enabled;
+            if (body.bot.dailyLimit !== undefined) cur.bot.dailyLimit = Math.max(0, Math.min(1000, parseInt(body.bot.dailyLimit, 10) || 0));
+            if (body.bot.model !== undefined) cur.bot.model = clean(body.bot.model, 60) || BOT_DEFAULTS.model;
+          }
           await meta.setJSON('settings', cur);
-          return json(200, { ...cur, mail: mailStatus(e) });
+          return json(200, { ...cur, mail: mailStatus(e), ai: botInfo(e) });
         }
         if (path === '/admin/stats' && method === 'GET') return json(200, { stats: (await meta.get('stats', { type: 'json' })) || {} });
         if (path === '/admin/test-mail' && method === 'POST') {
@@ -276,6 +304,7 @@ export function createHandler({ getStore, env }) {
           const m = await sendReset(u);
           return json(201, { user: publicUser(u), mailed: m.ok });
         }
+        const br = await bot.admin(path, method, body, users); if (br) return br;
         const m = path.match(/^\/admin\/users\/([a-f0-9]{40})(\/send-reset|\/resend-verify)?$/);
         if (m) {
           const u = await users.get(m[1], { type: 'json' });
@@ -288,10 +317,14 @@ export function createHandler({ getStore, env }) {
             if (body.phone !== undefined) u.phone = clean(body.phone, 24);
             if (body.active !== undefined) u.active = !!body.active;
             if (body.verified === true && !u.verified) { u.verified = true; u.verifiedAt = new Date().toISOString(); }
+            if (body.botOff !== undefined) u.botOff = !!body.botOff;
+            if (body.botLimit !== undefined) { if (body.botLimit === null || body.botLimit === '') delete u.botLimit; else u.botLimit = Math.max(0, Math.min(1000, parseInt(body.botLimit, 10) || 0)); }
+            if (body.resetBot === true) delete u.bot;
+            if (body.signOut === true) u.sv = (u.sv || 0) + 1;
             await users.setJSON(u.id, u);
             return json(200, { user: publicUser(u) });
           }
-          if (!m[2] && method === 'DELETE') { await users.delete(u.id); return json(200, { ok: true }); }
+          if (!m[2] && method === 'DELETE') { await users.delete(u.id); await bot.deleteUserData(u.id); return json(200, { ok: true }); }
         }
       }
 
