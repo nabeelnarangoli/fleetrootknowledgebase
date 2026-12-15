@@ -35,6 +35,9 @@
     const screen = $('.screen'), zoomer = $('.zoomer'), spot = $('.spot'), cur = $('.cursor'), rip = $('.ripple');
     let front = $('.shot.a'), back = $('.shot.b');
     let i = -1, playing = false, run = 0, curImg = demo[0].img;
+    // the screen takes the shape of the guide's screenshots (products are captured at different sizes)
+    const fit = () => { if (front.naturalWidth) screen.style.aspectRatio = `${front.naturalWidth} / ${front.naturalHeight}`; };
+    front.complete ? fit() : front.addEventListener('load', fit, { once: true });
     // preload
     [...new Set(demo.map((s) => s.img))].forEach((n) => { const im = new Image(); im.src = IMG(n); });
     const wait = (ms, id) => new Promise((res, rej) => setTimeout(() => (id === run ? res() : rej('stop')), reduce() ? Math.min(ms, 400) : ms));

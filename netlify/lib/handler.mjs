@@ -9,7 +9,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_BODY = 50_000;
 const DAY = 864e5;
 const MODULES = ['fleet', 'lastmile', 'school', 'orders'];
-const DEFAULT_SETTINGS = { allowSignup: true, modules: { fleet: true, lastmile: false, school: false, orders: false } };
+const DEFAULT_SETTINGS = { allowSignup: true, modules: { fleet: true, lastmile: true, school: false, orders: false } };
 
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra },

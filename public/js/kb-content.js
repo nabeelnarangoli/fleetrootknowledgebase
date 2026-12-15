@@ -523,3 +523,427 @@ window.KB = {
   };
   for (const t of window.KB.topics) if (demos[t.id] && !t.demo) t.demo = demos[t.id];
 })();
+
+/* =====================================================================
+   MODULE 2: Last Mile Delivery (LMD)
+   Real screenshots: public/img/kb/lmd-*.jpg, captured at 1309 x 687.
+   B(x1, y1, x2, y2) turns a pixel box on those screenshots into the
+   player's [centre X %, centre Y %, width %, height %].
+   ===================================================================== */
+(function () {
+  const KB = window.KB;
+  Object.assign(KB.groups, {
+    lstart: { en: 'Getting started', ar: 'البداية' },
+    lorders: { en: 'Orders', ar: 'الطلبات' },
+    ldispatch: { en: 'Dispatch', ar: 'الإسناد والتوزيع' },
+    lriders: { en: 'Riders and wallet', ar: 'السائقون والمحفظة' },
+    lcust: { en: 'Customers and merchants', ar: 'العملاء والتجار' },
+    lreports: { en: 'Reports and feedback', ar: 'التقارير والتقييمات' },
+    lsetup: { en: 'Dispatch setup', ar: 'إعدادات الإسناد' },
+    lhelp: { en: 'Help', ar: 'المساعدة' },
+  });
+  const T = (id, group, t, sum, steps, extra = {}) => ({ id, module: 'lastmile', group, t, sum, steps, ...extra });
+  const S = (en, ar) => ({ en, ar });
+
+  KB.topics.push(
+    /* ---------------- Getting started ---------------- */
+    T('lmd-sign-in', 'lstart', S('Sign in to Last Mile Delivery', 'تسجيل الدخول إلى نظام التوصيل'),
+      S('Last Mile Delivery opens in the same Fleetroot portal, with your delivery account.', 'يعمل نظام التوصيل في بوابة Fleetroot نفسها، بحساب التوصيل الخاص بك.'), [
+      S('Open **track.fleetroot.com** in your browser.', 'افتح **track.fleetroot.com** في المتصفح.'),
+      S('Enter the **Username / Email** and **Password** of your delivery account, then click **Login**.', 'أدخل **Username / Email** و**Password** لحساب التوصيل، ثم انقر **Login**.'),
+      S('The top bar turns red and shows **Orders**, **Dispatch** and **Reports**. That tells you that you are in Last Mile Delivery.', 'يصبح الشريط العلوي أحمر ويظهر فيه **Orders** و**Dispatch** و**Reports**، وهذا يعني أنك في نظام التوصيل.'),
+      S('Forgot your password? Click **Forgot?** on the login page, or ask your administrator.', 'نسيت كلمة المرور؟ انقر **Forgot?** في صفحة الدخول أو اطلب ذلك من المسؤول.'),
+    ]),
+    T('lmd-overview', 'lstart', S("Today's Overview", 'نظرة اليوم'),
+      S('The home page: today’s orders, dispatches, riders and merchants at a glance.', 'الصفحة الرئيسية: طلبات اليوم والإسنادات والسائقون والتجار في لمحة.'), [
+      S('Click the house icon in the red bar to open **Todays Overview**.', 'انقر أيقونة المنزل في الشريط الأحمر لفتح **Todays Overview**.'),
+      S('**Orders** counts new, in-progress and completed orders, with the change against yesterday. Click **CREATE** to add an order.', 'يعرض **Orders** الطلبات الجديدة والجارية والمكتملة مع نسبة التغير عن الأمس. انقر **CREATE** لإضافة طلب.'),
+      S('**Riders** shows who is **On Duty**, **Off Duty** and **Free** right now.', 'يعرض **Riders** السائقين **On Duty** و**Off Duty** و**Free** الآن.'),
+      S('**Dispatches** counts delivery tasks. **Merchants** shows which merchants placed orders today.', 'يحسب **Dispatches** مهام التوصيل، ويعرض **Merchants** التجار الذين أرسلوا طلبات اليوم.'),
+      S('Scroll down for **Dispatch Overview**, **Top 5 Driver**, **Top 5 Merchants** and the heat map.', 'مرّر للأسفل لعرض **Dispatch Overview** و**Top 5 Driver** و**Top 5 Merchants** والخريطة الحرارية.'),
+    ]),
+    T('lmd-navigation', 'lstart', S('Find your way around', 'التنقل في النظام'),
+      S('Everything is reached from the red bar at the top.', 'كل شيء متاح من الشريط الأحمر في الأعلى.'), [
+      S('**Orders**: every order and its status.', '**Orders**: جميع الطلبات وحالاتها.'),
+      S('**Dispatch**: assign and follow deliveries, as a **Map**, a **Kanban** board or a **Grid** list.', '**Dispatch**: إسناد التوصيلات ومتابعتها على **Map** أو لوحة **Kanban** أو قائمة **Grid**.'),
+      S('**Reports**: delivery, rider and order reports.', '**Reports**: تقارير التوصيل والسائقين والطلبات.'),
+      S('**MORE**: **Customer Feedback**, **Rider Wallet** and **Add-On**.', '**MORE**: **Customer Feedback** و**Rider Wallet** و**Add-On**.'),
+      S('On the right: the bell (notifications), the gear (**Setting**), the question mark (**Help and Support**) and your profile.', 'على اليمين: الجرس للإشعارات، والترس لـ **Setting**، وعلامة الاستفهام لـ **Help and Support**، وملفك الشخصي.'),
+    ]),
+    T('lmd-right-click', 'lstart', S('Edit a record (right-click or ⋮)', 'تعديل سجل (النقر الأيمن أو ⋮)'),
+      S('Actions for a record are on its menu, not on buttons.', 'إجراءات السجل موجودة في قائمته، وليست على أزرار.'), [
+      S('In lists such as **Orders** and **Driver**, right-click the row to see **Edit**, **Print** and more.', 'في القوائم مثل **Orders** و**Driver**، انقر بالزر الأيمن على الصف لعرض **Edit** و**Print** وغيرها.'),
+      S('On the dispatch map, each task card has a **⋮** button with **Edit**, **Assign**, **Auto Assign**, **Delete**, **Mark As Cancel** and more.', 'في خريطة الإسناد، لكل بطاقة مهمة زر **⋮** فيه **Edit** و**Assign** و**Auto Assign** و**Delete** و**Mark As Cancel** وغيرها.'),
+      S('For a rider, right-click to **Edit**, **Deactivate**, **Change Password** or **Delete**.', 'للسائق، انقر بالزر الأيمن لـ **Edit** أو **Deactivate** أو **Change Password** أو **Delete**.'),
+    ], { note: S('**Delete** cannot be undone. To stop using a rider but keep the history, choose **Deactivate**.', 'لا يمكن التراجع عن **Delete**. لإيقاف سائق مع الاحتفاظ بسجله، اختر **Deactivate**.') }),
+
+    /* ---------------- Orders ---------------- */
+    T('lmd-orders', 'lorders', S('View and filter orders', 'عرض الطلبات وتصفيتها'),
+      S('See every order by status and find one fast.', 'اعرض الطلبات حسب الحالة وابحث عن أي طلب بسرعة.'), [
+      S('Click **Orders** in the red bar.', 'انقر **Orders** في الشريط الأحمر.'),
+      S('Set the date range, and filter by city, area or merchant if you need to.', 'حدد الفترة الزمنية، وصفِّ حسب المدينة أو المنطقة أو التاجر إذا احتجت.'),
+      S('The tabs split orders by status: **New**, **Un assigned**, **Assigned**, **In Progress**, **Failed** and **Completed**.', 'تقسم التبويبات الطلبات حسب الحالة: **New** و**Un assigned** و**Assigned** و**In Progress** و**Failed** و**Completed**.'),
+      S('Type in **Search** to find an order by number, contact or task name.', 'اكتب في **Search** للبحث عن طلب برقمه أو جهة الاتصال أو اسم المهمة.'),
+      S('Click an order number to open it, or right-click the row to **Edit**, **Print QR** or **Print**.', 'انقر رقم الطلب لفتحه، أو انقر بالزر الأيمن على الصف لـ **Edit** أو **Print QR** أو **Print**.'),
+    ]),
+    T('lmd-new-order', 'lorders', S('Create an order', 'إنشاء طلب'),
+      S('Add a pickup and delivery order by hand.', 'أضف طلب استلام وتوصيل يدويًا.'), [
+      S('Go to **Orders** and click **New**.', 'انتقل إلى **Orders** وانقر **New**.'),
+      S('Under **Order Details**, keep the order number or click **GENERATE**, and pick the **Merchant**.', 'في **Order Details** احتفظ برقم الطلب أو انقر **GENERATE**، واختر **Merchant**.'),
+      S('Under **Pickup**, enter the contact, the location (or **View on map**) and **Pickup On**.', 'في **Pickup** أدخل جهة الاتصال والموقع (أو **View on map**) ووقت **Pickup On**.'),
+      S('Under **Delivery**, choose the **Customer**, check the location and set **Delivery On**. Set **Priority** if it is urgent.', 'في **Delivery** اختر **Customer**، وتحقق من الموقع، وحدد **Delivery On**. اضبط **Priority** إذا كان عاجلًا.'),
+      S('Add items with quantity and price, then set **Payment Mode**, for example **Cash On Delivery**.', 'أضف الأصناف بالكمية والسعر، ثم حدد **Payment Mode** مثل **Cash On Delivery**.'),
+      S('Switch on **Repeat Order** for a regular delivery, choose an **Asset Type** if a special vehicle is needed, then click **SUBMIT**.', 'فعّل **Repeat Order** للتوصيل المتكرر، واختر **Asset Type** إذا احتجت مركبة خاصة، ثم انقر **SUBMIT**.'),
+    ], { note: S('**Shipping Charges** shown on the form are a base figure. The final charge is worked out after the order is placed.', 'رسوم **Shipping Charges** في النموذج مبدئية، وتُحسب الرسوم النهائية بعد إنشاء الطلب.') }),
+    T('lmd-import-orders', 'lorders', S('Import or export orders', 'استيراد الطلبات أو تصديرها'),
+      S('Bring many orders in from Excel, or download the list.', 'أدخل طلبات كثيرة من Excel أو نزّل القائمة.'), [
+      S('On **Orders**, click the **⋮** button next to **New**.', 'في **Orders** انقر زر **⋮** بجانب **New**.'),
+      S('Choose **Import** and upload your Excel file in the template’s format.', 'اختر **Import** وارفع ملف Excel بتنسيق القالب.'),
+      S('Choose **Export to xls** to download the orders you are viewing.', 'اختر **Export to xls** لتنزيل الطلبات المعروضة.'),
+      S('**Print QR** and **Print** print labels for the selected orders.', '**Print QR** و**Print** لطباعة ملصقات الطلبات المحددة.'),
+    ]),
+
+    /* ---------------- Dispatch ---------------- */
+    T('lmd-dispatch-map', 'ldispatch', S('The dispatch map', 'خريطة الإسناد'),
+      S('All of today’s tasks, riders and routes on one screen.', 'كل مهام اليوم والسائقين والمسارات في شاشة واحدة.'), [
+      S('Open **Dispatch → Map**.', 'افتح **Dispatch ← Map**.'),
+      S('The left column filters by status: **All Task**, **Unassigned**, **Assigned**, **In Progress**, **On Hold**, **Failed** and **Completed**.', 'العمود الأيسر يصفّي حسب الحالة: **All Task** و**Unassigned** و**Assigned** و**In Progress** و**On Hold** و**Failed** و**Completed**.'),
+      S('The task list shows each task with its pickup (**P**) and delivery (**D**) stops and times. Switch between **P&D**, **Pickup** and **Delivery**.', 'تعرض قائمة المهام كل مهمة بنقطة الاستلام (**P**) والتسليم (**D**) والأوقات. بدّل بين **P&D** و**Pickup** و**Delivery**.'),
+      S('Click the blue arrow on the right to open **Drivers**: **All**, **On Duty** and **Off Duty**, by **Individual** or **Team**.', 'انقر السهم الأزرق على اليمين لفتح **Drivers**: **All** و**On Duty** و**Off Duty**، حسب **Individual** أو **Team**.'),
+      S('Use the filters at the top for time window and region.', 'استخدم المرشحات في الأعلى لنافذة الوقت والمنطقة.'),
+    ]),
+    T('lmd-assign', 'ldispatch', S('Assign a task to a rider', 'إسناد مهمة إلى سائق'),
+      S('Pick the rider for a delivery, or let the system choose.', 'اختر السائق لعملية التوصيل، أو دع النظام يختار.'), [
+      S('On **Dispatch → Map**, click **⋮** on the task card.', 'في **Dispatch ← Map** انقر **⋮** على بطاقة المهمة.'),
+      S('Choose **Assign** to pick a rider yourself, or **Auto Assign** to let Fleetroot choose by its allocation rules.', 'اختر **Assign** لاختيار السائق بنفسك، أو **Auto Assign** ليختار Fleetroot حسب قواعد الإسناد.'),
+      S('Check the pickup and delivery addresses at the top. Filter by **Team** or **Asset Type** if needed.', 'تحقق من عنواني الاستلام والتسليم في الأعلى، وصفِّ حسب **Team** أو **Asset Type** إذا لزم.'),
+      S('Select a rider. **TASK IN HAND** shows how busy each one is, and **Calculate** shows who is nearest.', 'اختر سائقًا. يبيّن **TASK IN HAND** مدى انشغال كل سائق، و**Calculate** يبيّن الأقرب.'),
+      S('Click **SUBMIT**. The rider gets the task in the driver app.', 'انقر **SUBMIT**. تصل المهمة إلى السائق في تطبيق السائق.'),
+    ]),
+    T('lmd-task-details', 'ldispatch', S('Follow a task', 'متابعة مهمة'),
+      S('See a task’s route, stops and full history.', 'اعرض مسار المهمة ومحطاتها وسجلها الكامل.'), [
+      S('On **Dispatch → Map**, click a task card.', 'في **Dispatch ← Map** انقر بطاقة مهمة.'),
+      S('**Details** shows the planned and actual distance and each stop: **Pickup** and **Delivery**, with contact and time.', 'يعرض **Details** المسافة المخططة والفعلية وكل محطة: **Pickup** و**Delivery** مع جهة الاتصال والوقت.'),
+      S('Click **View Details** on a stop for its proof of delivery: signature, photos and notes.', 'انقر **View Details** على المحطة لعرض إثبات التسليم: التوقيع والصور والملاحظات.'),
+      S('The map draws the route between the stops.', 'ترسم الخريطة المسار بين المحطات.'),
+      S('Open **Activity** for the timeline of everything that happened to the task.', 'افتح **Activity** لعرض التسلسل الزمني لكل ما حدث للمهمة.'),
+    ]),
+    T('lmd-kanban', 'ldispatch', S('Kanban board', 'لوحة Kanban'),
+      S('Tasks as cards in columns by status, with riders across the top.', 'المهام كبطاقات في أعمدة حسب الحالة، والسائقون في الأعلى.'), [
+      S('Open **Dispatch → Kanban**.', 'افتح **Dispatch ← Kanban**.'),
+      S('The top row shows riders. Filter by **On Duty**, **Off Duty** or **All**, or switch to **Team**.', 'يعرض الصف العلوي السائقين. صفِّ حسب **On Duty** أو **Off Duty** أو **All**، أو بدّل إلى **Team**.'),
+      S('Columns run from **Unassigned** to **Assigned**, **In Progress**, **Completed**, **On Hold** and **Failed**.', 'تمتد الأعمدة من **Unassigned** إلى **Assigned** و**In Progress** و**Completed** و**On Hold** و**Failed**.'),
+      S('Set the date and time range, driver or geofence at the top. Click **New** to add a task.', 'حدد التاريخ والوقت والسائق أو السياج الجغرافي في الأعلى، وانقر **New** لإضافة مهمة.'),
+    ]),
+    T('lmd-grid', 'ldispatch', S('Task grid', 'قائمة المهام'),
+      S('All tasks as a sortable table.', 'جميع المهام في جدول قابل للفرز.'), [
+      S('Open **Dispatch → Grid**.', 'افتح **Dispatch ← Grid**.'),
+      S('Choose the date, then click a status: **All**, **Unassigned**, **Assigned**, **In Progress**, **On Hold**, **Failed** or **Completed**.', 'اختر التاريخ ثم انقر حالة: **All** أو **Unassigned** أو **Assigned** أو **In Progress** أو **On Hold** أو **Failed** أو **Completed**.'),
+      S('Each row shows the task, pickup and delivery locations, contacts and times.', 'يعرض كل صف المهمة ومواقع الاستلام والتسليم وجهات الاتصال والأوقات.'),
+      S('The yellow button opens **Pending Tasks** left from earlier days.', 'يفتح الزر الأصفر **Pending Tasks** المتبقية من أيام سابقة.'),
+    ]),
+
+    /* ---------------- Riders and wallet ---------------- */
+    T('lmd-riders', 'lriders', S('Add and manage riders', 'إضافة السائقين وإدارتهم'),
+      S('Add a rider, give them an app login and manage them later.', 'أضف سائقًا وامنحه دخولًا للتطبيق وأدِره لاحقًا.'), [
+      S('Click the gear icon, then **Driver**.', 'انقر أيقونة الترس ثم **Driver**.'),
+      S('Click **New**.', 'انقر **New**.'),
+      S('Enter the **Name** and **Mobile**, and if you like a **Code**, **Team** and **Geo Fence**.', 'أدخل **Name** و**Mobile**، وإن رغبت **Code** و**Team** و**Geo Fence**.'),
+      S('Enter a **User name** and password for the driver app.', 'أدخل **User name** وكلمة مرور لتطبيق السائق.'),
+      S('Switch on **Send Invitation SMS** to text the rider the app link, then click **SUBMIT**.', 'فعّل **Send Invitation SMS** لإرسال رابط التطبيق للسائق، ثم انقر **SUBMIT**.'),
+      S('Later, right-click a rider to **Edit**, **Deactivate**, **Change Password** or **Delete**.', 'لاحقًا، انقر بالزر الأيمن على السائق لـ **Edit** أو **Deactivate** أو **Change Password** أو **Delete**.'),
+    ]),
+    T('lmd-wallet', 'lriders', S('Rider wallet and cash', 'محفظة السائق والنقد'),
+      S('Track cash on delivery and rider earnings.', 'تابع الدفع عند الاستلام وأرباح السائقين.'), [
+      S('Open **MORE → Rider Wallet**.', 'افتح **MORE ← Rider Wallet**.'),
+      S('The totals show **COD Collected**, **Cash Received**, **Rider Earnings** and **Earnings Payable** for the dates and drivers you choose.', 'تعرض الإجماليات **COD Collected** و**Cash Received** و**Rider Earnings** و**Earnings Payable** للفترة والسائقين المختارين.'),
+      S('To record cash, click **New Transcation**.', 'لتسجيل نقد، انقر **New Transcation**.'),
+      S('Choose the **Driver** and **Transaction Type**, enter the **Order No** and **Amount**, then click **SAVE TRANSCATION**.', 'اختر **Driver** و**Transaction Type**، وأدخل **Order No** و**Amount**، ثم انقر **SAVE TRANSCATION**.'),
+    ]),
+
+    /* ---------------- Customers and merchants ---------------- */
+    T('lmd-customers', 'lcust', S('Add a customer', 'إضافة عميل'),
+      S('Save a delivery customer so new orders fill in by themselves.', 'احفظ العميل ليُملأ عنوانه تلقائيًا في الطلبات الجديدة.'), [
+      S('Click the gear icon and scroll to **Order Setup**, then click **Customers**.', 'انقر أيقونة الترس ومرّر إلى **Order Setup** ثم انقر **Customers**.'),
+      S('Click **New**.', 'انقر **New**.'),
+      S('Enter the **Contact** name and **Contact No**.', 'أدخل اسم **Contact** و**Contact No**.'),
+      S('Enter the **Address**, or set the pin on the map so **Latitude** and **Longitude** fill in.', 'أدخل **Address** أو ضع الدبوس على الخريطة ليُملأ **Latitude** و**Longitude**.'),
+      S('Choose the **City**, then click **SUBMIT**.', 'اختر **City** ثم انقر **SUBMIT**.'),
+    ]),
+    T('lmd-merchants', 'lcust', S('Add a merchant', 'إضافة تاجر'),
+      S('Merchants are the businesses you deliver for. They can also get their own login.', 'التجار هم الجهات التي توصّل لها، ويمكن منحهم دخولًا خاصًا.'), [
+      S('From the gear menu, under **Order Setup**, click **Merchant**.', 'من قائمة الترس، ضمن **Order Setup**، انقر **Merchant**.'),
+      S('Click **New**.', 'انقر **New**.'),
+      S('Enter the **Merchant Name**, **Code** and **Phone Number**.', 'أدخل **Merchant Name** و**Code** و**Phone Number**.'),
+      S('Under **Configuration**, switch on **Dispatch Panel Access**, **Default Mark Orders Ready For Delivery** or **Quick Order Create** as needed.', 'في **Configuration** فعّل **Dispatch Panel Access** أو **Default Mark Orders Ready For Delivery** أو **Quick Order Create** حسب الحاجة.'),
+      S('Under **User Informations**, add a login for the merchant, then click **SUBMIT**.', 'في **User Informations** أضف دخولًا للتاجر، ثم انقر **SUBMIT**.'),
+    ]),
+
+    /* ---------------- Reports and feedback ---------------- */
+    T('lmd-reports', 'lreports', S('Run a delivery report', 'تشغيل تقرير توصيل'),
+      S('Delivery, rider and order reports, ready to export.', 'تقارير التوصيل والسائقين والطلبات، جاهزة للتصدير.'), [
+      S('Click **Reports** in the red bar.', 'انقر **Reports** في الشريط الأحمر.'),
+      S('Reports are grouped: **Driver Duty Report**, **Raw Data Reports** and **Logistics Insights**. **ADD** builds a custom report.', 'التقارير مجمّعة: **Driver Duty Report** و**Raw Data Reports** و**Logistics Insights**. ويُنشئ **ADD** تقريرًا مخصصًا.'),
+      S('Click a report, for example **Delivery Report**.', 'انقر تقريرًا، مثل **Delivery Report**.'),
+      S('Set the date range and task type, then click **Search**.', 'حدد الفترة ونوع المهمة ثم انقر **Search**.'),
+      S('Export with **Excel**, **Print** or **Mail**.', 'صدّر عبر **Excel** أو **Print** أو **Mail**.'),
+    ]),
+    T('lmd-feedback', 'lreports', S('Customer feedback', 'تقييمات العملاء'),
+      S('See how customers rated their deliveries.', 'اعرض تقييم العملاء لعمليات التوصيل.'), [
+      S('Open **MORE → Customer Feedback**.', 'افتح **MORE ← Customer Feedback**.'),
+      S('Choose the dates and click **Search**.', 'اختر الفترة وانقر **Search**.'),
+      S('**Total Reviews** and **Average Rating** sum up the period.', 'يلخّص **Total Reviews** و**Average Rating** الفترة.'),
+      S('Click a star row to see only those reviews.', 'انقر صف النجوم لعرض تلك التقييمات فقط.'),
+    ]),
+
+    /* ---------------- Dispatch setup ---------------- */
+    T('lmd-autoalloc', 'lsetup', S('Automatic allocation', 'الإسناد التلقائي'),
+      S('Let Fleetroot assign tasks to riders by your rules.', 'دع Fleetroot يُسند المهام للسائقين حسب قواعدك.'), [
+      S('Click the gear icon, then **Auto Allocation** under **Dispatch Setup**.', 'انقر أيقونة الترس ثم **Auto Allocation** ضمن **Dispatch Setup**.'),
+      S('Choose the method: **Manual**, **Nearest Available** or **One By One** (offers the task to the nearest riders in turn until one accepts).', 'اختر الطريقة: **Manual** أو **Nearest Available** أو **One By One** (تُعرض المهمة على الأقرب بالتتابع حتى يقبلها أحدهم).'),
+      S('Set the **Location Preference** and **Geofence Preference**.', 'حدد **Location Preference** و**Geofence Preference**.'),
+      S('Set **Max Active Tasks Per Driver**, **SLA In Minutes** and **Driver Response TimeOut**.', 'حدد **Max Active Tasks Per Driver** و**SLA In Minutes** و**Driver Response TimeOut**.'),
+      S('Choose when unassigned and scheduled tasks are allocated, then click **SUBMIT**.', 'اختر متى تُسند المهام غير المسندة والمجدولة، ثم انقر **SUBMIT**.'),
+    ]),
+    T('lmd-timewindow', 'lsetup', S('Delivery time windows', 'نوافذ وقت التوصيل'),
+      S('Named time slots that customers and orders can use.', 'فترات زمنية مسمّاة تُستخدم في الطلبات.'), [
+      S('Click the gear icon, then **Time Window**.', 'انقر أيقونة الترس ثم **Time Window**.'),
+      S('The list shows each slot with its **FROM TIME** and **TO TIME**.', 'تعرض القائمة كل فترة مع **FROM TIME** و**TO TIME**.'),
+      S('Click **New**, enter a **Name**, and set **From Time** and **To Time**.', 'انقر **New** وأدخل **Name** وحدد **From Time** و**To Time**.'),
+      S('Click **SUBMIT**. Right-click a slot later to edit it.', 'انقر **SUBMIT**. وانقر بالزر الأيمن على الفترة لاحقًا لتعديلها.'),
+    ]),
+    T('lmd-pod', 'lsetup', S('Proof of delivery', 'إثبات التسليم'),
+      S('Choose what riders must capture at pickup and delivery.', 'اختر ما يجب على السائق توثيقه عند الاستلام والتسليم.'), [
+      S('Click the gear icon, then **POD Configuration**.', 'انقر أيقونة الترس ثم **POD Configuration**.'),
+      S('On the **Pickup** tab, tick what the rider records: **Signature**, **Note**, **Attachment**, **OTP**, **QR Code Number** and more.', 'في تبويب **Pickup** حدد ما يوثّقه السائق: **Signature** و**Note** و**Attachment** و**OTP** و**QR Code Number** وغيرها.'),
+      S('Tick **REQUIRED** for anything the rider cannot skip.', 'حدد **REQUIRED** لما لا يمكن للسائق تجاوزه.'),
+      S('On the **Delivery** tab, also choose what is **VISIBLE TO CUSTOMER** and **VISIBLE TO MERCHANT**.', 'في تبويب **Delivery** اختر أيضًا ما يكون **VISIBLE TO CUSTOMER** و**VISIBLE TO MERCHANT**.'),
+      S('Save your changes.', 'احفظ التغييرات.'),
+    ]),
+    T('lmd-notify', 'lsetup', S('Customer notifications', 'إشعارات العملاء'),
+      S('Email or SMS customers automatically at each stage.', 'راسل العملاء تلقائيًا بالبريد أو SMS في كل مرحلة.'), [
+      S('Click the gear icon, then **Customer Notification** under **Customer Delivery Setup**.', 'انقر أيقونة الترس ثم **Customer Notification** ضمن **Customer Delivery Setup**.'),
+      S('Each stage has its own box: **Order/Task Created**, **Order/Task Assigned**, **Order/Started Task**, **Delivery Started** and more.', 'لكل مرحلة مربع خاص: **Order/Task Created** و**Order/Task Assigned** و**Order/Started Task** و**Delivery Started** وغيرها.'),
+      S('Tick **Email**, **SMS** or both under **Notify By**.', 'حدد **Email** أو **SMS** أو كليهما في **Notify By**.'),
+      S('Write the **Message**. Click a tag such as **{Order ID}** or **{Tracking Link}** to insert live details.', 'اكتب **Message**، وانقر وسمًا مثل **{Order ID}** أو **{Tracking Link}** لإدراج تفاصيل الطلب.'),
+      S('Save your changes.', 'احفظ التغييرات.'),
+    ], { note: S('SMS needs an SMS channel set up under **MORE → Add-On**.', 'تحتاج رسائل SMS إلى قناة SMS مفعّلة من **MORE ← Add-On**.') }),
+
+    /* ---------------- Help ---------------- */
+    T('lmd-support', 'lhelp', S('Get help and manage your profile', 'الحصول على المساعدة وإدارة ملفك'),
+      S('Raise a support ticket, change your password, language or theme.', 'افتح تذكرة دعم، وغيّر كلمة المرور أو اللغة أو المظهر.'), [
+      S('Click the question mark and choose **Support Ticket** to raise or track a ticket.', 'انقر علامة الاستفهام واختر **Support Ticket** لفتح تذكرة أو متابعتها.'),
+      S('Click the person icon for **Change Password** and **Log Out**.', 'انقر أيقونة الشخص لـ **Change Password** و**Log Out**.'),
+      S('Choose your **Language** and **Theme**, and switch on **Web Notifications** for browser pop-ups.', 'اختر **Language** و**Theme**، وفعّل **Web Notifications** للتنبيهات في المتصفح.'),
+    ]),
+    T('lmd-faq', 'lhelp', S('Common questions', 'أسئلة شائعة'),
+      S('Quick answers to the questions delivery teams ask most.', 'إجابات سريعة لأكثر أسئلة فرق التوصيل.'), null, { faq: [
+      { q: S('A task stays in Unassigned.', 'تبقى المهمة في Unassigned.'),
+        a: S('No rider accepted it or none matched the rules. Assign it by hand with ⋮ → Assign, or check Auto Allocation and that riders are On Duty.', 'لم يقبلها أي سائق أو لم يطابق أحد القواعد. أسندها يدويًا عبر ⋮ ← Assign، أو راجع Auto Allocation وأن السائقين On Duty.') },
+      { q: S('A rider does not see the task in the app.', 'لا يرى السائق المهمة في التطبيق.'),
+        a: S('Check the rider is On Duty and signed in to the driver app, then pull down to refresh in the app.', 'تأكد أن السائق On Duty ومسجّل الدخول في تطبيق السائق، ثم اسحب للأسفل لتحديث التطبيق.') },
+      { q: S('How do I cancel an order?', 'كيف ألغي طلبًا؟'),
+        a: S('On the dispatch map, click ⋮ on the task and choose Mark As Cancel. The reason list comes from Cancellation Reasons in Setting.', 'في خريطة الإسناد انقر ⋮ على المهمة واختر Mark As Cancel. تأتي أسباب الإلغاء من Cancellation Reasons في الإعدادات.') },
+      { q: S('Where do I see the signature and photos?', 'أين أرى التوقيع والصور؟'),
+        a: S('Click the task on the dispatch map, then View Details on the delivery stop.', 'انقر المهمة في خريطة الإسناد ثم View Details على محطة التسليم.') },
+      { q: S('Customers are not getting messages.', 'لا تصل الرسائل إلى العملاء.'),
+        a: S('Check Customer Notification has Email or SMS ticked for that stage, that the customer has an email or mobile, and that an SMS Add-On is active.', 'تأكد أن Email أو SMS محدد للمرحلة في Customer Notification، وأن للعميل بريدًا أو رقمًا، وأن إضافة SMS مفعّلة.') },
+    ] }),
+  );
+
+  /* ---------- animated demos ---------- */
+  const B = (x1, y1, x2, y2) => [+((x1 + x2) / 2 / 13.09).toFixed(1), +((y1 + y2) / 2 / 6.87).toFixed(1), +((x2 - x1) / 13.09).toFixed(1), +((y2 - y1) / 6.87).toFixed(1)];
+  const D = (img, box, en, ar, act) => (act ? { img, at: B(...box), act, en, ar } : { img, at: B(...box), en, ar });
+  const L = 'look';
+  const GEAR = [1164, 10, 1194, 40], HELP = [1210, 10, 1240, 40], ME = [1256, 10, 1286, 40];
+  const demos = {
+    'lmd-overview': [
+      D('lmd-overview', [248, 14, 280, 44], 'Click the house icon for **Todays Overview**.', 'انقر أيقونة المنزل لعرض **Todays Overview**.'),
+      D('lmd-overview', [15, 125, 645, 245], '**Orders**: new, in progress and completed today.', '**Orders**: الجديدة والجارية والمكتملة اليوم.', L),
+      D('lmd-overview', [568, 124, 646, 146], '**CREATE** adds an order.', '**CREATE** لإضافة طلب.', L),
+      D('lmd-overview', [665, 160, 1293, 245], '**Riders** on duty, off duty and free.', 'السائقون **On Duty** و**Off Duty** و**Free**.', L),
+      D('lmd-overview', [15, 323, 1293, 408], '**Dispatches** and **Merchants** for today.', '**Dispatches** و**Merchants** لهذا اليوم.', L),
+      D('lmd-overview', [15, 450, 1293, 687], 'Dispatch overview and your top drivers and merchants.', 'نظرة على الإسناد وأفضل السائقين والتجار.', L),
+    ],
+    'lmd-navigation': [
+      D('lmd-overview', [303, 16, 352, 42], '**Orders**: every order and its status.', '**Orders**: جميع الطلبات وحالاتها.', L),
+      D('lmd-overview', [377, 16, 438, 42], 'Click **Dispatch**.', 'انقر **Dispatch**.'),
+      D('lmd-nav-dispatch', [378, 57, 598, 170], 'Follow deliveries as a **Map**, **Kanban** or **Grid**.', 'تابع التوصيلات على **Map** أو **Kanban** أو **Grid**.', L),
+      D('lmd-overview', [462, 16, 517, 42], '**Reports** opens the report list.', '**Reports** يفتح قائمة التقارير.', L),
+      D('lmd-nav-more', [544, 13, 632, 45], 'Click **MORE**.', 'انقر **MORE**.'),
+      D('lmd-nav-more', [545, 55, 763, 187], '**Customer Feedback**, **Rider Wallet** and **Add-On**.', '**Customer Feedback** و**Rider Wallet** و**Add-On**.', L),
+      D('lmd-overview', [1112, 6, 1292, 44], 'Notifications, **Setting**, **Help and Support** and your profile.', 'الإشعارات و**Setting** و**Help and Support** وملفك الشخصي.', L),
+    ],
+    'lmd-right-click': [
+      D('lmd-orders', [25, 288, 1290, 326], 'In a list such as **Orders**, right-click the row.', 'في قائمة مثل **Orders**، انقر بالزر الأيمن على الصف.'),
+      D('lmd-orders-rclick', [560, 307, 661, 418], 'Its actions appear: **Edit**, **Print QR**, **Print**.', 'تظهر الإجراءات: **Edit** و**Print QR** و**Print**.', L),
+      D('lmd-map', [310, 281, 340, 309], 'On the dispatch map, click **⋮** on a task card.', 'في خريطة الإسناد، انقر **⋮** على بطاقة المهمة.'),
+      D('lmd-task-menu', [180, 312, 341, 687], '**Edit**, **Assign**, **Delete**, **Mark As Cancel** and more.', '**Edit** و**Assign** و**Delete** و**Mark As Cancel** وغيرها.', L),
+      D('lmd-drivers-rclick', [660, 410, 885, 642], 'For a rider: **Edit**, **Deactivate**, **Change Password**, **Delete**.', 'للسائق: **Edit** و**Deactivate** و**Change Password** و**Delete**.', L),
+    ],
+    'lmd-orders': [
+      D('lmd-overview', [303, 16, 352, 42], 'Click **Orders**.', 'انقر **Orders**.'),
+      D('lmd-orders', [188, 73, 1164, 110], 'Set the dates, city, area or merchant.', 'حدد التواريخ والمدينة والمنطقة أو التاجر.', L),
+      D('lmd-orders', [20, 155, 1290, 198], 'Tabs split orders by status.', 'تقسم التبويبات الطلبات حسب الحالة.', L),
+      D('lmd-orders', [383, 156, 564, 198], 'For example **Un assigned**: orders waiting for a rider.', 'مثل **Un assigned**: طلبات تنتظر سائقًا.'),
+      D('lmd-orders', [117, 206, 378, 239], 'Search by number, contact or task.', 'ابحث بالرقم أو جهة الاتصال أو المهمة.', L),
+      D('lmd-orders-rclick', [560, 307, 661, 418], 'Right-click an order to **Edit** or **Print**.', 'انقر بالزر الأيمن على الطلب لـ **Edit** أو **Print**.', L),
+    ],
+    'lmd-new-order': [
+      D('lmd-orders', [1162, 111, 1236, 143], 'On **Orders**, click **New**.', 'في **Orders** انقر **New**.'),
+      D('lmd-order-new1', [47, 207, 329, 246], 'Keep the **Order No** or click **GENERATE**.', 'احتفظ بـ **Order No** أو انقر **GENERATE**.', L),
+      D('lmd-order-new1', [979, 207, 1262, 244], 'Pick the **Merchant**.', 'اختر **Merchant**.', L),
+      D('lmd-order-new1', [35, 280, 1274, 471], 'Fill in **Pickup**: contact, location and time.', 'املأ **Pickup**: جهة الاتصال والموقع والوقت.', L),
+      D('lmd-order-new2', [35, 110, 1274, 232], 'Fill in **Delivery**: customer, location, **Delivery On** and **Priority**.', 'املأ **Delivery**: العميل والموقع و**Delivery On** و**Priority**.', L),
+      D('lmd-order-new2', [47, 340, 748, 384], 'Add items with quantity and price, then **ADD**.', 'أضف الأصناف بالكمية والسعر ثم **ADD**.', L),
+      D('lmd-order-new2', [496, 539, 686, 575], 'Choose the **Payment Mode**.', 'اختر **Payment Mode**.', L),
+      D('lmd-order-new3', [35, 306, 1274, 349], '**Repeat Order** for regular deliveries.', '**Repeat Order** للتوصيل المتكرر.', L),
+      D('lmd-order-new3', [1183, 635, 1284, 676], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+    ],
+    'lmd-import-orders': [
+      D('lmd-orders', [1244, 111, 1274, 141], 'On **Orders**, click **⋮**.', 'في **Orders** انقر **⋮**.'),
+      D('lmd-orders-more', [1084, 147, 1270, 175], '**Import** orders from an Excel file.', '**Import** لاستيراد الطلبات من ملف Excel.', L),
+      D('lmd-orders-more', [1084, 186, 1270, 214], '**Export to xls** downloads the list.', '**Export to xls** لتنزيل القائمة.', L),
+      D('lmd-orders-more', [1084, 225, 1270, 292], '**Print QR** and **Print** for labels.', '**Print QR** و**Print** للملصقات.', L),
+    ],
+    'lmd-dispatch-map': [
+      D('lmd-nav-dispatch', [380, 62, 598, 90], 'Open **Dispatch → Map**.', 'افتح **Dispatch ← Map**.'),
+      D('lmd-map', [0, 60, 70, 687], 'The left column filters tasks by status.', 'العمود الأيسر يصفّي المهام حسب الحالة.', L),
+      D('lmd-map', [70, 60, 350, 687], 'The task list, with pickup (**P**) and delivery (**D**) stops.', 'قائمة المهام مع نقاط الاستلام (**P**) والتسليم (**D**).', L),
+      D('lmd-map', [70, 232, 350, 270], 'Switch between **P&D**, **Pickup** and **Delivery**.', 'بدّل بين **P&D** و**Pickup** و**Delivery**.', L),
+      D('lmd-map', [1228, 70, 1263, 100], 'Click the blue arrow to open **Drivers**.', 'انقر السهم الأزرق لفتح **Drivers**.'),
+      D('lmd-map-riders', [1029, 60, 1309, 500], 'Riders **On Duty**, **Off Duty** or **All**, by **Individual** or **Team**.', 'السائقون **On Duty** أو **Off Duty** أو **All**، حسب **Individual** أو **Team**.', L),
+    ],
+    'lmd-assign': [
+      D('lmd-map', [310, 281, 340, 309], 'Click **⋮** on the task card.', 'انقر **⋮** على بطاقة المهمة.'),
+      D('lmd-task-menu', [190, 391, 335, 420], 'Choose **Assign**.', 'اختر **Assign**.'),
+      D('lmd-assign', [280, 78, 1032, 122], 'Check the pickup and delivery addresses.', 'تحقق من عنواني الاستلام والتسليم.', L),
+      D('lmd-assign', [296, 128, 1013, 188], 'Filter by **Team** or **Asset Type** if needed.', 'صفِّ حسب **Team** أو **Asset Type** إذا لزم.', L),
+      D('lmd-assign', [920, 280, 998, 309], '**Calculate** shows who is nearest.', '**Calculate** يبيّن الأقرب.', L),
+      D('lmd-assign', [284, 320, 1026, 379], 'Select the rider.', 'اختر السائق.'),
+      D('lmd-assign-submit', [932, 611, 1033, 653], 'Click **SUBMIT**. The rider gets the task in the app.', 'انقر **SUBMIT**. تصل المهمة إلى السائق في التطبيق.'),
+    ],
+    'lmd-task-details': [
+      D('lmd-map', [84, 280, 340, 410], 'Click a task card.', 'انقر بطاقة مهمة.'),
+      D('lmd-task-details', [358, 150, 630, 216], 'Planned and actual distance.', 'المسافة المخططة والفعلية.', L),
+      D('lmd-task-details', [358, 293, 630, 492], 'The **Pickup** stop with contact and time.', 'محطة **Pickup** مع جهة الاتصال والوقت.', L),
+      D('lmd-task-details', [380, 453, 517, 482], '**View Details** shows the proof of delivery.', '**View Details** يعرض إثبات التسليم.', L),
+      D('lmd-task-details', [630, 60, 1029, 687], 'The map draws the route.', 'ترسم الخريطة المسار.', L),
+      D('lmd-task-details', [490, 104, 630, 143], 'Click **Activity**.', 'انقر **Activity**.'),
+      D('lmd-task-activity', [350, 150, 630, 620], 'The full timeline of the task.', 'التسلسل الزمني الكامل للمهمة.', L),
+    ],
+    'lmd-kanban': [
+      D('lmd-nav-dispatch', [380, 100, 598, 128], 'Open **Dispatch → Kanban**.', 'افتح **Dispatch ← Kanban**.'),
+      D('lmd-kanban', [15, 160, 1290, 241], 'Riders across the top.', 'السائقون في الأعلى.', L),
+      D('lmd-kanban', [200, 119, 512, 152], 'Filter by **On Duty**, **Off Duty** or **All**.', 'صفِّ حسب **On Duty** أو **Off Duty** أو **All**.', L),
+      D('lmd-kanban', [15, 295, 1295, 687], 'Tasks move from **Unassigned** through to **Completed**.', 'تنتقل المهام من **Unassigned** حتى **Completed**.', L),
+      D('lmd-kanban', [1174, 119, 1244, 152], '**New** adds a task.', '**New** لإضافة مهمة.', L),
+    ],
+    'lmd-grid': [
+      D('lmd-nav-dispatch', [380, 138, 598, 166], 'Open **Dispatch → Grid**.', 'افتح **Dispatch ← Grid**.'),
+      D('lmd-grid', [45, 151, 225, 188], 'Choose the date.', 'اختر التاريخ.', L),
+      D('lmd-grid', [255, 155, 998, 190], 'Click a status to filter.', 'انقر حالة للتصفية.', L),
+      D('lmd-grid', [25, 255, 1285, 660], 'Every task with its locations, contacts and times.', 'كل مهمة بمواقعها وجهات الاتصال والأوقات.', L),
+      D('lmd-grid', [1097, 75, 1134, 109], 'The yellow button opens **Pending Tasks**.', 'الزر الأصفر يفتح **Pending Tasks**.', L),
+    ],
+    'lmd-riders': [
+      D('lmd-overview', GEAR, 'Click the gear icon.', 'انقر أيقونة الترس.'),
+      D('lmd-settings', [498, 170, 548, 193], 'Click **Driver**.', 'انقر **Driver**.'),
+      D('lmd-drivers', [1162, 99, 1236, 131], 'Click **New**.', 'انقر **New**.'),
+      D('lmd-driver-new', [347, 110, 962, 152], 'Enter the **Name**.', 'أدخل **Name**.', L),
+      D('lmd-driver-new', [669, 188, 962, 231], 'Enter the **Mobile**.', 'أدخل **Mobile**.', L),
+      D('lmd-driver-new', [347, 409, 965, 470], 'Set the app **User name** and password.', 'حدد **User name** وكلمة المرور للتطبيق.', L),
+      D('lmd-driver-new', [602, 506, 764, 532], '**Send Invitation SMS** texts the app link.', '**Send Invitation SMS** يرسل رابط التطبيق.', L),
+      D('lmd-driver-new', [866, 499, 967, 540], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+      D('lmd-drivers-rclick', [660, 410, 885, 642], 'Later, right-click a rider to manage them.', 'لاحقًا، انقر بالزر الأيمن على السائق لإدارته.', L),
+    ],
+    'lmd-wallet': [
+      D('lmd-nav-more', [546, 100, 762, 142], 'Open **MORE → Rider Wallet**.', 'افتح **MORE ← Rider Wallet**.'),
+      D('lmd-wallet', [34, 147, 457, 183], 'Choose the dates and drivers.', 'اختر الفترة والسائقين.', L),
+      D('lmd-wallet', [579, 129, 1256, 201], 'Cash collected, received and rider earnings.', 'النقد المحصّل والمستلم وأرباح السائقين.', L),
+      D('lmd-wallet', [1086, 73, 1234, 105], 'Click **New Transcation**.', 'انقر **New Transcation**.'),
+      D('lmd-wallet-new', [347, 110, 962, 152], 'Choose the **Driver** and **Transaction Type**.', 'اختر **Driver** و**Transaction Type**.', L),
+      D('lmd-wallet-new', [347, 188, 962, 231], 'Enter the **Order No** and **Amount**.', 'أدخل **Order No** و**Amount**.', L),
+      D('lmd-wallet-new', [781, 357, 967, 399], 'Click **SAVE TRANSCATION**.', 'انقر **SAVE TRANSCATION**.'),
+    ],
+    'lmd-customers': [
+      D('lmd-overview', GEAR, 'Click the gear icon.', 'انقر أيقونة الترس.'),
+      D('lmd-settings-orders', [928, 396, 1010, 419], 'Under **Order Setup**, click **Customers**.', 'ضمن **Order Setup** انقر **Customers**.'),
+      D('lmd-customers', [1162, 99, 1236, 131], 'Click **New**.', 'انقر **New**.'),
+      D('lmd-customer-new', [35, 160, 330, 292], 'Enter the **Contact** and **Contact No**.', 'أدخل **Contact** و**Contact No**.', L),
+      D('lmd-customer-new', [35, 310, 655, 368], 'Enter the **Address** or the coordinates.', 'أدخل **Address** أو الإحداثيات.', L),
+      D('lmd-customer-new', [669, 155, 1274, 586], 'Or set the pin on the map.', 'أو ضع الدبوس على الخريطة.', L),
+      D('lmd-customer-new', [360, 479, 655, 514], 'Choose the **City**.', 'اختر **City**.', L),
+      D('lmd-customer-new', [1208, 637, 1290, 665], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+    ],
+    'lmd-merchants': [
+      D('lmd-overview', GEAR, 'Click the gear icon.', 'انقر أيقونة الترس.'),
+      D('lmd-settings-orders', [928, 435, 1003, 458], 'Under **Order Setup**, click **Merchant**.', 'ضمن **Order Setup** انقر **Merchant**.'),
+      D('lmd-merchants', [1162, 99, 1236, 131], 'Click **New**.', 'انقر **New**.'),
+      D('lmd-merchant-new', [35, 185, 1274, 248], 'Enter the name, **Code** and **Phone Number**.', 'أدخل الاسم و**Code** و**Phone Number**.', L),
+      D('lmd-merchant-new', [35, 408, 1274, 511], 'Choose what the merchant can do.', 'اختر صلاحيات التاجر.', L),
+      D('lmd-merchant-new', [35, 565, 1274, 616], 'Add a login under **User Informations**.', 'أضف دخولًا في **User Informations**.', L),
+      D('lmd-merchant-new', [1208, 637, 1290, 665], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+    ],
+    'lmd-reports': [
+      D('lmd-overview', [462, 16, 517, 42], 'Click **Reports**.', 'انقر **Reports**.'),
+      D('lmd-reports', [1183, 126, 1271, 168], '**ADD** builds a custom report.', '**ADD** لإنشاء تقرير مخصص.', L),
+      D('lmd-reports', [15, 558, 1295, 687], '**Logistics Insights** holds the delivery reports.', '**Logistics Insights** يضم تقارير التوصيل.', L),
+      D('lmd-reports', [48, 654, 182, 678], 'Click **Delivery Report**.', 'انقر **Delivery Report**.'),
+      D('lmd-report-delivery', [34, 129, 329, 166], 'Set the date range.', 'حدد الفترة.', L),
+      D('lmd-report-delivery', [726, 129, 800, 166], 'Click **Search**.', 'انقر **Search**.'),
+      D('lmd-report-delivery', [25, 226, 1285, 458], 'Every task in the period.', 'كل المهام في الفترة.', L),
+      D('lmd-report-delivery', [968, 129, 1275, 166], 'Export with **Excel**, **Print** or **Mail**.', 'صدّر عبر **Excel** أو **Print** أو **Mail**.', L),
+    ],
+    'lmd-feedback': [
+      D('lmd-nav-more', [546, 56, 762, 97], 'Open **MORE → Customer Feedback**.', 'افتح **MORE ← Customer Feedback**.'),
+      D('lmd-feedback', [34, 129, 402, 166], 'Choose the dates and click **Search**.', 'اختر الفترة وانقر **Search**.', L),
+      D('lmd-feedback', [25, 180, 860, 446], '**Total Reviews** and **Average Rating**.', '**Total Reviews** و**Average Rating**.', L),
+      D('lmd-feedback', [893, 183, 1162, 442], 'Click a star row to filter reviews.', 'انقر صف النجوم لتصفية التقييمات.', L),
+    ],
+    'lmd-autoalloc': [
+      D('lmd-overview', GEAR, 'Click the gear icon.', 'انقر أيقونة الترس.'),
+      D('lmd-settings', [498, 438, 610, 461], 'Click **Auto Allocation**.', 'انقر **Auto Allocation**.'),
+      D('lmd-autoalloc', [166, 130, 567, 169], 'Choose **Manual**, **Nearest Available** or **One By One**.', 'اختر **Manual** أو **Nearest Available** أو **One By One**.', L),
+      D('lmd-autoalloc', [166, 210, 1128, 310], 'Set the location and geofence preferences.', 'حدد تفضيلات الموقع والسياج الجغرافي.', L),
+      D('lmd-autoalloc', [166, 360, 1128, 434], 'Max tasks per driver, SLA and response timeout.', 'أقصى مهام للسائق ومدة SLA ومهلة الرد.', L),
+      D('lmd-autoalloc', [160, 440, 1135, 556], 'When unassigned and scheduled tasks are allocated.', 'متى تُسند المهام غير المسندة والمجدولة.', L),
+      D('lmd-autoalloc', [1062, 598, 1164, 640], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+    ],
+    'lmd-timewindow': [
+      D('lmd-overview', GEAR, 'Click the gear icon.', 'انقر أيقونة الترس.'),
+      D('lmd-settings', [928, 360, 1029, 382], 'Click **Time Window**.', 'انقر **Time Window**.'),
+      D('lmd-timewindow', [25, 192, 1284, 310], 'Each slot with its from and to time.', 'كل فترة بوقت البداية والنهاية.', L),
+      D('lmd-timewindow', [1202, 99, 1274, 131], 'Click **New**.', 'انقر **New**.'),
+      D('lmd-timewindow-new', [34, 180, 323, 218], 'Enter a **Name**.', 'أدخل **Name**.', L),
+      D('lmd-timewindow-new', [351, 180, 1169, 218], 'Set **From Time** and **To Time**.', 'حدد **From Time** و**To Time**.', L),
+      D('lmd-timewindow-new', [1208, 637, 1290, 665], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+    ],
+    'lmd-pod': [
+      D('lmd-overview', GEAR, 'Click the gear icon.', 'انقر أيقونة الترس.'),
+      D('lmd-settings', [498, 399, 634, 422], 'Click **POD Configuration**.', 'انقر **POD Configuration**.'),
+      D('lmd-pod-pickup', [171, 200, 1137, 670], 'Tick what the rider records at pickup.', 'حدد ما يوثّقه السائق عند الاستلام.', L),
+      D('lmd-pod-pickup', [425, 204, 486, 670], '**REQUIRED** makes it compulsory.', '**REQUIRED** يجعله إلزاميًا.', L),
+      D('lmd-pod-delivery', [259, 92, 351, 128], 'Open the **Delivery** tab.', 'افتح تبويب **Delivery**.'),
+      D('lmd-pod-delivery', [495, 204, 572, 680], 'Choose what is **VISIBLE TO CUSTOMER**.', 'اختر ما يكون **VISIBLE TO CUSTOMER**.', L),
+      D('lmd-pod-delivery', [171, 540, 1137, 581], '**OTP**: the customer gives a code to receive the order.', '**OTP**: يعطي العميل رمزًا لاستلام الطلب.', L),
+    ],
+    'lmd-notify': [
+      D('lmd-overview', GEAR, 'Click the gear icon.', 'انقر أيقونة الترس.'),
+      D('lmd-settings', [498, 589, 657, 611], 'Click **Customer Notification**.', 'انقر **Customer Notification**.'),
+      D('lmd-notify', [86, 125, 640, 426], 'Each stage has its own message, here **Order/Task Created**.', 'لكل مرحلة رسالتها، هنا **Order/Task Created**.', L),
+      D('lmd-notify', [238, 189, 488, 230], 'Tick **Email**, **SMS** or both.', 'حدد **Email** أو **SMS** أو كليهما.', L),
+      D('lmd-notify', [238, 244, 626, 303], 'Write the **Message**.', 'اكتب **Message**.', L),
+      D('lmd-notify', [238, 323, 626, 409], 'Click a tag to insert live details.', 'انقر وسمًا لإدراج تفاصيل الطلب.', L),
+    ],
+    'lmd-support': [
+      D('lmd-overview', HELP, 'Click the question mark.', 'انقر علامة الاستفهام.'),
+      D('lmd-help', [1075, 145, 1309, 262], '**Support Ticket**: raise or track a ticket.', '**Support Ticket**: افتح تذكرة أو تابعها.', L),
+      D('lmd-overview', ME, 'Click the person icon.', 'انقر أيقونة الشخص.'),
+      D('lmd-profile', [1094, 164, 1291, 201], '**Change Password** or **Log Out**.', '**Change Password** أو **Log Out**.', L),
+      D('lmd-profile', [1087, 243, 1295, 366], 'Choose your **Language** and **Theme**.', 'اختر **Language** و**Theme**.', L),
+      D('lmd-profile', [1087, 395, 1295, 433], 'Switch on **Web Notifications**.', 'فعّل **Web Notifications**.', L),
+    ],
+  };
+  for (const t of KB.topics) if (demos[t.id] && !t.demo) t.demo = demos[t.id];
+})();
