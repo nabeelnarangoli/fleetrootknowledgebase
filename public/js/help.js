@@ -63,7 +63,7 @@
         ${signup ? `<div class="field"><label for="f-name">Full name<span class="ar">الاسم الكامل</span></label><input id="f-name" autocomplete="name" required maxlength="60"></div>
         <div class="row2"><div class="field"><label for="f-company">Company<span class="ar">الشركة</span></label><input id="f-company" autocomplete="organization" maxlength="80"></div>
         <div class="field"><label for="f-phone">Mobile<span class="ar">الجوال</span></label><input id="f-phone" type="tel" autocomplete="tel" maxlength="24" placeholder="+971 …"></div></div>` : ''}
-        <div class="field"><label for="f-email">Email<span class="ar">البريد الإلكتروني</span></label><input id="f-email" type="email" autocomplete="email" required maxlength="100" value="${esc(email)}"></div>
+        <div class="field"><label for="f-email">${signup ? 'Company email ID' : 'Email'}<span class="ar">${signup ? 'البريد الإلكتروني للشركة' : 'البريد الإلكتروني'}</span></label><input id="f-email" type="email" autocomplete="${signup ? 'work email' : 'email'}" required maxlength="100" value="${esc(email)}" placeholder="${signup ? 'name@yourcompany.com' : ''}"></div>
         ${pwField('f-pw', 'Password', 'كلمة المرور', signup ? 'new-password' : 'current-password')}
         ${signup ? '<p class="hint muted" style="font-size:13px;margin-top:-6px">At least 8 characters. We\'ll email you a link to confirm your address.</p>' : ''}
         <p class="formerr" role="alert"></p>

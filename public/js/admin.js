@@ -109,7 +109,7 @@
   function addCustomer() {
     modal(`<h2>Add a customer</h2><p class="muted" style="font-size:14px">Their account is confirmed straight away, and they get an email to set their own password.</p>
       <form id="af" style="display:grid;gap:12px"><div class="field"><label for="a-name">Full name</label><input id="a-name" required maxlength="60"></div>
-      <div class="field"><label for="a-email">Email</label><input id="a-email" type="email" required maxlength="100"></div>
+      <div class="field"><label for="a-email">Company email ID</label><input id="a-email" type="email" required maxlength="100" placeholder="name@company.com"></div>
       <div class="field"><label for="a-company">Company</label><input id="a-company" maxlength="80"></div>
       <div class="field"><label for="a-phone">Mobile</label><input id="a-phone" type="tel" maxlength="24"></div>
       <p class="formerr" role="alert"></p><div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">Add customer</button></div></form>`, (m, close) => {
