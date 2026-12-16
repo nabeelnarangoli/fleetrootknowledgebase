@@ -16,6 +16,9 @@
   const I = {
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     mail: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    fold: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg>',
+    unfold: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M13 10l2 2-2 2"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
     menu: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   };
   // simple line icons for each product box
@@ -187,9 +190,21 @@
     const groups = Object.keys(KB.groups).filter((g) => topicsIn(MODULE).some((t) => t.group === g));
     const cur = location.hash.slice(1);
     const curMod = KB.modules.find((m) => m.id === MODULE);
-    r.innerHTML = `<a class="back" href="#">← All products</a><div class="curmod">${esc(curMod.name.en)}<span class="ar ar-line">${esc(curMod.name.ar)}</span></div>${subTabs(MODULE, 'mini')}
-      ${groups.map((g) => `<div class="grp"><h4>${esc(KB.groups[g].en)}</h4>${topicsIn(MODULE).filter((t) => t.group === g).map((t) => `<a href="#${t.id}" class="${t.id === cur ? 'on' : ''}"><span class="tick ${VIEWED[t.id] ? 'done' : ''}"></span><span>${esc(t.t.en)}</span>${t.demo ? '<span class="vid">Watch</span>' : ''}</a>`).join('')}</div>`).join('')}`;
+    const shut = JSON.parse(store.get('fr-kb-grp') || '{}');
+    r.innerHTML = `<div class="railtop"><a class="back" href="#">← All products</a><button type="button" class="railbtn" id="railfold" title="Hide the guide list" aria-label="Hide the guide list">${I.fold}</button></div>
+      <button type="button" class="railbtn railopen" id="railopen" title="Show the guide list" aria-label="Show the guide list">${I.unfold}</button>
+      <div class="curmod">${esc(curMod.name.en)}<span class="ar ar-line">${esc(curMod.name.ar)}</span></div>${subTabs(MODULE, 'mini')}
+      ${groups.map((g) => `<div class="grp ${shut[g] && !topicsIn(MODULE).some((t) => t.group === g && t.id === cur) ? 'shut' : ''}" data-g="${g}"><h4><button type="button" aria-expanded="${!(shut[g] && !topicsIn(MODULE).some((t) => t.group === g && t.id === cur))}">${esc(KB.groups[g].en)}<span class="chev">${I.chev}</span></button></h4>${topicsIn(MODULE).filter((t) => t.group === g).map((t) => `<a href="#${t.id}" class="${t.id === cur ? 'on' : ''}"><span class="tick ${VIEWED[t.id] ? 'done' : ''}"></span><span>${esc(t.t.en)}</span>${t.demo ? '<span class="vid">Watch</span>' : ''}</a>`).join('')}</div>`).join('')}`;
     $$('.grp a', r).forEach((a) => (a.onclick = () => r.classList.remove('open')));
+    // a group heading opens or closes that group; remembered per browser
+    $$('.grp h4 button', r).forEach((b) => (b.onclick = () => {
+      const g = b.closest('.grp'); const now = g.classList.toggle('shut'); b.setAttribute('aria-expanded', String(!now));
+      const st = JSON.parse(store.get('fr-kb-grp') || '{}'); if (now) st[g.dataset.g] = 1; else delete st[g.dataset.g]; store.set('fr-kb-grp', JSON.stringify(st));
+    }));
+    // hide the whole list on wide screens to give the guide more room
+    const sh = $('.shell'); const setFold = (on) => { sh.classList.toggle('railfold', on); store.set('fr-kb-rail', on ? '1' : null); };
+    sh.classList.toggle('railfold', store.get('fr-kb-rail') === '1');
+    $('#railfold').onclick = () => setFold(true); $('#railopen').onclick = () => setFold(false);
   }
   function wireSearch() {
     const q = $('#q'), box = $('.results');

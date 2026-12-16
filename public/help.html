@@ -86,6 +86,19 @@
   .pn a { display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px 16px; text-decoration: none; color: var(--ink); }
   .pn a:hover { border-color: var(--violet); } .pn small { color: var(--muted); } .pn a.nx { text-align: end; }
 
+  .railtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; } .railtop .back { margin: 0; }
+  .railbtn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); display: inline-grid; place-items: center; cursor: pointer; flex: none; }
+  .railbtn:hover { color: var(--violet-ink); border-color: var(--violet); }
+  .railopen { display: none; }
+  .shell.railfold { grid-template-columns: 60px minmax(0, 1fr); }
+  .shell.railfold .rail { padding: 14px 11px; overflow: hidden; }
+  .shell.railfold .rail > :not(.railopen) { display: none; }
+  .shell.railfold .railopen { display: inline-grid; }
+  .grp h4 button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; border-radius: 6px; }
+  .grp h4 button:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+  .grp h4 .chev { display: inline-grid; color: var(--muted); transition: transform .15s; }
+  .grp.shut h4 .chev { transform: rotate(-90deg); }
+  .grp.shut > a { display: none; }
   .shell.norail { grid-template-columns: minmax(0, 1fr); } .shell.norail .rail { display: none; }
   .page.wide { max-width: 1120px; }
   .rail .curmod { padding: 2px 10px 6px; font: 700 18px/1.2 var(--f-display); letter-spacing: -.01em; display: grid; gap: 2px; } .rail .curmod .ar { font: 400 14px var(--f-ar); color: var(--muted); text-align: start; }
@@ -122,6 +135,11 @@
     .shell { grid-template-columns: 1fr; }
     .rail { position: fixed; inset: 63px auto 0 0; width: min(320px, 88vw); z-index: 25; transform: translateX(-102%); transition: transform .25s; box-shadow: var(--shadow); height: auto; }
     .rail.open { transform: none; }
+    .shell.railfold { grid-template-columns: 1fr; }
+    .shell.railfold .rail { padding: 18px 12px 40px; overflow: auto; }
+    .shell.railfold .rail > :not(.railopen) { display: revert; }
+    .shell.railfold .rail > .railtop { display: flex; }
+    .shell.railfold .railopen, #railfold { display: none; }
     .navbtn { display: inline-flex; }
     .bar .kb-tag, .toggle .lbl { display: none; }
   }
