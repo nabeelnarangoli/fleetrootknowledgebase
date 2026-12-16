@@ -43,7 +43,8 @@
   function toast(msg, bad) { const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
 
   let ME = null, VIEWED = {}, VOTES = {}, CONFIG = { allowSignup: true, modules: { fleet: true } }, MODULE = 'fleet', player = null;
-  const AR = () => store.get('fr-kb-ar') !== '0';
+  const AR = () => store.get('fr-kb-ar') === '1'; // Arabic lines are off until the user switches them on
+  document.body.classList.toggle('noar', !AR());
   const topicsOf = (m) => KB.topics.filter((t) => t.module === m);
   // Some products have sections (Last Mile Delivery: On-demand / Scheduled). A guide's section is t.sub, else the first one.
   const subsOf = (m) => (KB.subs && KB.subs[m]) || null;
