@@ -117,6 +117,7 @@
         if (m[2] === '/resend-verify') { sendVerify(u); return res(200, { ok: true }); }
         if (method === 'PATCH') { if (body.active !== undefined) u.active = !!body.active; if (body.verified) { u.verified = true; u.verifiedAt = now(); }
           if (body.botOff !== undefined) u.botOff = !!body.botOff;
+          if (body.botSelf !== undefined) { if (body.botSelf === null) delete u.botSelf; else u.botSelf = !!body.botSelf; }
           if (body.botLimit !== undefined) { if (body.botLimit === null || body.botLimit === '') delete u.botLimit; else u.botLimit = Math.max(0, Math.min(1000, parseInt(body.botLimit, 10) || 0)); }
           if (body.resetBot) delete u.bot; if (body.signOut) u.sv = (u.sv || 0) + 1;
           commit(); return res(200, { user: pub(u) }); }
@@ -132,9 +133,10 @@
   const botSet = () => ({ enabled: true, dailyLimit: 20, model: 'claude-sonnet-5-5', selfSetup: false, ...(db.settings.bot || {}) });
   const day = () => new Date().toISOString().slice(0, 10);
   const usageOf = (u) => ((db.botUsage || {})[day()] || {})[u.id] || {};
+  const selfOf = (u, bs) => (typeof u.botSelf === 'boolean' ? u.botSelf : !!bs.selfSetup);
   function botStatus(u) {
     const b = u.bot || {}, bs = botSet(), us = usageOf(u);
-    return { configured: !!b.frHint, server: b.server || 'live', timezone: b.tz || 'Asia/Dubai', products: b.products || PRODUCTS, fleetrootKey: b.frHint || '', ownAi: !!b.aiHint, aiKey: b.aiHint || '', configuredAt: b.at || null, selfSetup: !!bs.selfSetup,
+    return { configured: !!b.frHint, server: b.server || 'live', timezone: b.tz || 'Asia/Dubai', products: b.products || PRODUCTS, fleetrootKey: b.frHint || '', ownAi: !!b.aiHint, aiKey: b.aiHint || '', configuredAt: b.at || null, selfSetup: selfOf(u, bs), selfCustom: typeof u.botSelf === 'boolean',
       off: !!u.botOff, enabled: bs.enabled && !u.botOff, limit: u.botLimit ?? bs.dailyLimit, limitCustom: u.botLimit != null, sharedAi: true, usedToday: us.ai || 0, ownUsedToday: us.aiOwn || 0, menuToday: us.menu || 0, lastUsed: b.lastUsed || null };
   }
   const JOBS = {};
@@ -150,10 +152,10 @@
     if (path === '/bot/config' && method === 'GET') return res(200, { bot: botStatus(u), servers: ['live', 'demo'], timezones: TZS, products: PRODUCTS, globalOff: !bs.enabled });
     const SELF_OFF = 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.';
     if (path === '/bot/config' && method === 'PUT') {
-      if (!bs.selfSetup) return res(403, { error: SELF_OFF });
+      if (!selfOf(u, bs)) return res(403, { error: SELF_OFF });
       return saveSetup(u, body);
     }
-    if (path === '/bot/config' && method === 'DELETE') { if (!bs.selfSetup) return res(403, { error: SELF_OFF }); delete u.bot; commit(); return res(200, { bot: botStatus(u) }); }
+    if (path === '/bot/config' && method === 'DELETE') { if (!selfOf(u, bs)) return res(403, { error: SELF_OFF }); delete u.bot; commit(); return res(200, { bot: botStatus(u) }); }
     return botRun(path, method, body, u, bs);
   }
   // checks and saves one customer's setup (the customer, or the admin for them)

@@ -319,6 +319,7 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
             if (body.active !== undefined) u.active = !!body.active;
             if (body.verified === true && !u.verified) { u.verified = true; u.verifiedAt = new Date().toISOString(); }
             if (body.botOff !== undefined) u.botOff = !!body.botOff;
+            if (body.botSelf !== undefined) { if (body.botSelf === null) delete u.botSelf; else u.botSelf = !!body.botSelf; }
             if (body.botLimit !== undefined) { if (body.botLimit === null || body.botLimit === '') delete u.botLimit; else u.botLimit = Math.max(0, Math.min(1000, parseInt(body.botLimit, 10) || 0)); }
             if (body.resetBot === true) delete u.bot;
             if (body.signOut === true) u.sv = (u.sv || 0) + 1;

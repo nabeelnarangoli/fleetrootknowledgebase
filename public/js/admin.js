@@ -143,7 +143,7 @@
     const today = USERS.reduce((a, u) => a + (u.bot?.usedToday || 0) + (u.bot?.ownUsedToday || 0), 0);
     const menu = USERS.reduce((a, u) => a + (u.bot?.menuToday || 0), 0);
     const list = people.filter((u) => !BOTF || `${u.name} ${u.email} ${u.company}`.toLowerCase().includes(BOTF));
-    $('.adm').innerHTML = `<div class="head"><div><h1>ChatBot</h1><p class="muted">${bs.selfSetup ? 'Customers can set up the ChatBot with their own Fleetroot API key, or you can set it up for them here.' : "You set up each customer's ChatBot here with their Fleetroot API key. Customers can't see or change the keys."} Menu buttons are free; typed questions use AI.</p></div></div>
+    $('.adm').innerHTML = `<div class="head"><div><h1>ChatBot</h1><p class="muted">You set up each customer's ChatBot here with their Fleetroot API key. In <b>Edit setup</b> you can also let a customer add or change their own key. Menu buttons are free; typed questions use AI.</p></div></div>
       ${!bs.enabled ? '<p class="banner warn"><b>The ChatBot is switched off for everyone.</b> Switch it on in <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
       ${!ai.sharedKey ? '<p class="banner warn"><b>No shared AI key yet.</b> Customers can use the menu buttons, and typed questions work only for customers who add their own Claude key. See <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
       <div class="statgrid"><div><b>${set.length}</b><span>set up of ${people.length} customers</span></div><div><b>${today}</b><span>AI questions today</span></div><div><b>${menu}</b><span>menu reports today</span></div><div><b>${bs.dailyLimit ?? 20}</b><span>default AI questions a day</span></div></div>
@@ -161,8 +161,9 @@
   function botRow(u) {
     const b = u.bot || {};
     const conn = b.configured ? `<span class="pill ok">Connected</span><small>${b.server === 'demo' ? 'Demo server' : 'Live'} · key ${esc(b.fleetrootKey)} · ${esc(b.timezone)}</small>${b.ownAi ? `<small>Own Claude key ${esc(b.aiKey)}</small>` : ''}` : '<span class="pill warn">Not set up</span>';
+    const who = `<small>${b.selfSetup ? 'Customer can add their own key' : 'Only admin sets the key'}</small>`;
     const lim = b.ownAi ? '<small>Own key: up to 300</small>' : '';
-    return `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${conn}</td>
+    return `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${conn}${who}</td>
       <td><label class="toggle" title="ChatBot on or off for this customer"><input type="checkbox" data-bon="${u.id}" ${b.off ? '' : 'checked'} aria-label="ChatBot for ${esc(u.name)}"></label></td>
       <td><input class="limin" type="number" min="0" max="1000" inputmode="numeric" data-lim="${u.id}" value="${b.limitCustom ? b.limit : ''}" placeholder="${(SETTINGS.bot || {}).dailyLimit ?? 20} (default)" aria-label="Daily AI questions for ${esc(u.name)}">${lim}</td>
       <td class="num">${b.usedToday || 0} AI${b.ownUsedToday ? ` + ${b.ownUsedToday} own` : ''}<small>${b.menuToday || 0} menu</small></td>
@@ -183,6 +184,7 @@
   function botSetup(u) {
     const b = u.bot || {}; const tzs = ['Asia/Dubai', 'Asia/Muscat', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Kuwait', 'Asia/Kolkata', 'Asia/Karachi', 'Africa/Cairo', 'Europe/London', 'UTC'];
     modal(`<h2>${b.configured ? 'Edit ChatBot setup' : 'Set up ChatBot'}</h2><p class="muted">For <b>${esc(u.name)}</b> (${esc(u.email)}). Get the key from the customer's Fleetroot account: gear icon → <b>Setting</b> → <b>Integrations</b> → <b>API Key</b>.</p>
+      <label class="sw toggle bs-self"><span><b>Let this customer add their own API key</b><small>On: the customer sees <b>ChatBot settings</b> and can add or change their Fleetroot and Claude keys. Off: only you can.${b.selfCustom ? '' : ` Now following the default in Settings (${SETTINGS.bot?.selfSetup ? 'on' : 'off'}).`}</small></span><input type="checkbox" id="bs-self" ${b.selfSetup ? 'checked' : ''} aria-label="Let this customer add their own API key"></label>
       <form id="bsf" class="bsf" novalidate>
         <div class="field"><label for="bs-fr">Fleetroot API key<span class="ar">${b.configured ? `saved ${esc(b.fleetrootKey)}; leave empty to keep it` : 'required'}</span></label><input id="bs-fr" type="password" autocomplete="off" spellcheck="false" placeholder="${b.configured ? 'Paste a new key to replace it' : 'Paste the API key'}"></div>
         <div class="row2"><div class="field"><label for="bs-srv">Server</label><select id="bs-srv"><option value="live" ${b.server !== 'demo' ? 'selected' : ''}>Live account</option><option value="demo" ${b.server === 'demo' ? 'selected' : ''}>Demo account</option></select></div>
@@ -194,6 +196,11 @@
         <div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">${b.configured ? 'Save' : 'Connect'}</button></div></form>`,
     (m, close) => {
       $('#bs-fr', m).focus();
+      $('#bs-self', m).onchange = async (e) => {
+        const on = e.target.checked;
+        try { await API.call('/admin/users/' + u.id, { method: 'PATCH', body: { botSelf: on } }); toast(on ? `${u.name} can now add their own API key` : `Only you can set ${u.name}'s API key now`); await load(); chatbot(); }
+        catch (x) { e.target.checked = !on; toast(x.message, true); }
+      };
       $('#bsf', m).onsubmit = async (e) => {
         e.preventDefault(); const btn = $('button[type=submit]', m), err = $('.err', m); err.textContent = '';
         const body = { fleetrootKey: $('#bs-fr', m).value.trim(), server: $('#bs-srv', m).value, timezone: $('#bs-tz', m).value,
@@ -247,7 +254,7 @@
         ${KB.modules.map((x) => `<label class="sw toggle"><span><b>${esc(x.name.en)}</b><small>${KB.topics.filter((t) => t.module === x.id).length} guides written</small></span><input type="checkbox" data-mod="${x.id}" ${SETTINGS.modules[x.id] ? 'checked' : ''}></label>`).join('')}</section>
       <section class="panel"><h2>ChatBot</h2>
         <label class="sw toggle"><span><b>ChatBot for customers</b><small>Shows the ChatBot button to signed-in customers. You can also switch it off for one customer in the ChatBot tab.</small></span><input type="checkbox" id="s-bot" ${SETTINGS.bot?.enabled ? 'checked' : ''}></label>
-        <label class="sw toggle"><span><b>Customers can set up the ChatBot themselves</b><small>Off: you enter each customer's Fleetroot API key in the ChatBot tab, and customers don't see the key settings. On: customers also see ChatBot settings and can enter or change their own keys.</small></span><input type="checkbox" id="s-self" ${SETTINGS.bot?.selfSetup ? 'checked' : ''}></label>
+        <label class="sw toggle"><span><b>Customers can add their own API key (default)</b><small>The default for every customer. You can switch it on or off for one customer in ChatBot → <b>Edit setup</b>, which overrides this.</small></span><input type="checkbox" id="s-self" ${SETTINGS.bot?.selfSetup ? 'checked' : ''}></label>
         <form id="bf" class="botf"><div class="field"><label for="b-lim">AI questions a day per customer<span class="ar">default; 0 = menu only</span></label><input id="b-lim" type="number" min="0" max="1000" value="${SETTINGS.bot?.dailyLimit ?? 20}"></div>
           <div class="field"><label for="b-model">AI model</label><input id="b-model" value="${esc(SETTINGS.bot?.model || '')}" spellcheck="false" maxlength="60"></div><button class="btn" type="submit">Save</button></form>
         <p class="banner ${SETTINGS.ai?.sharedKey ? 'ok' : 'warn'}">${SETTINGS.ai?.sharedKey ? '<b>Shared AI key is set.</b> Typed questions are billed to your Claude account, up to the daily limit above. Customers who add their own Claude key are billed on their key instead.' : '<b>No shared AI key.</b> Only customers who add their own Claude key can ask typed questions. The menu buttons work for everyone.'}</p>

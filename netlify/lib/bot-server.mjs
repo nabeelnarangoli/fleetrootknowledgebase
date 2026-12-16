@@ -37,6 +37,9 @@ export function dayIn(tz) {
   catch { return new Date().toISOString().slice(0, 10); }
 }
 
+// May this customer enter or change their own keys? Their own setting wins; otherwise the global default.
+export const selfOf = (u, bs) => (typeof u.botSelf === 'boolean' ? u.botSelf : !!bs.selfSetup);
+
 // What the browser (and admin) may see about a user's ChatBot setup. Never the keys themselves.
 export function botStatus(u, botSettings, e, usageToday) {
   const b = u.bot || {};
@@ -44,7 +47,7 @@ export function botStatus(u, botSettings, e, usageToday) {
   const limit = u.botLimit ?? botSettings.dailyLimit;
   return {
     configured: !!b.fr, server: b.server || 'live', timezone: b.tz || 'Asia/Dubai', products: b.products || PRODUCTS, fleetrootKey: b.frHint || '', ownAi, aiKey: b.aiHint || '',
-    configuredAt: b.at || null, selfSetup: !!botSettings.selfSetup, off: !!u.botOff, enabled: botSettings.enabled && !u.botOff, limit, limitCustom: u.botLimit !== undefined && u.botLimit !== null,
+    configuredAt: b.at || null, selfSetup: selfOf(u, botSettings), selfCustom: typeof u.botSelf === 'boolean', off: !!u.botOff, enabled: botSettings.enabled && !u.botOff, limit, limitCustom: u.botLimit !== undefined && u.botLimit !== null,
     sharedAi: !!e.ANTHROPIC_API_KEY, usedToday: usageToday?.ai || 0, ownUsedToday: usageToday?.aiOwn || 0, menuToday: usageToday?.menu || 0, lastUsed: b.lastUsed || null,
   };
 }
@@ -96,13 +99,13 @@ export function botApi(ctx) {
         return json(200, { bot: botStatus(u, bs, e, await usageOf(u)), servers: Object.keys(SERVERS), timezones: TIMEZONES, products: PRODUCTS, globalOff: !bs.enabled });
       }
       if (path === '/bot/config' && method === 'PUT') {
-        if (!bs.selfSetup) return json(403, { error: 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.' });
+        if (!selfOf(u, bs)) return json(403, { error: 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.' });
         const r = await saveSetup(u, body, users);
         if (r.error) return json(r.status, { error: r.error, field: r.field });
         return json(200, { bot: botStatus(u, bs, e, await usageOf(u)), check: r.check });
       }
       if (path === '/bot/config' && method === 'DELETE') {
-        if (!bs.selfSetup) return json(403, { error: 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.' });
+        if (!selfOf(u, bs)) return json(403, { error: 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.' });
         delete u.bot; await users.setJSON(u.id, u);
         return json(200, { bot: botStatus(u, bs, e, null) });
       }
@@ -116,7 +119,7 @@ export function botApi(ctx) {
         if (kind === 'menu' && (used.menu || 0) >= MENU_DAILY_CAP) return json(429, { error: "You've reached today's limit for menu requests. Try again tomorrow." });
         if (kind === 'ask') {
           const st = botStatus(u, bs, e, used);
-          const more = bs.selfSetup ? ' You can add your own Claude API key in ChatBot settings.' : ' Contact Fleetroot support for more.';
+          const more = selfOf(u, bs) ? ' You can add your own Claude API key in ChatBot settings.' : ' Contact Fleetroot support for more.';
           if (st.ownAi) { if (st.ownUsedToday >= OWN_KEY_DAILY_CAP) return json(429, { error: "You've reached today's safety limit for AI questions. Try again tomorrow." }); }
           else if (!st.sharedAi) return json(403, { error: 'AI questions are not available yet. The menu buttons still work.' + more, needKey: true });
           else if (st.limit <= 0) return json(403, { error: "Typed questions aren't included in your plan. Use the menu buttons." + more, needKey: true });
