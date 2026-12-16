@@ -182,7 +182,7 @@
   function undo() { for (const k of ['period', 'school', 'student', 'driver', 'vehicle', 'item', 'category']) if (flow[k] !== undefined) { if (k === 'period') { delete flow.from_date; delete flow.to_date; } delete flow[k]; return; } delete flow.group; }
   const btn = (label, cls, onclick, small) => { const b = el('button', cls || ''); b.type = 'button'; b.append(label); if (small) b.append(el('small', '', small)); b.onclick = () => { if (!busy) onclick(); }; return b; };
   function showMenu() {
-    flow = {}; stack = []; exitAI();
+    flow = {}; stack = []; exitAI(); foldOld();
     if (picker) picker.dataset.cur = '';
     picker = null;
     step('What would you like to see?', (p) => {
@@ -287,7 +287,7 @@
     const keep = { ...flow }; const nav = [];
     const done = () => { nav.forEach((x) => x.remove()); if (!holder.children.length) holder.remove(); };
     if (keep.category && keep.item && (keep.item.needs || keep.category.needs).includes('period')) {
-      nav.push(btn('Change period', '', () => { done(); flow = { ...keep }; delete flow.period; delete flow.periodLabel; delete flow.from_date; delete flow.to_date; stack = []; picker = null; askPeriod(); }));
+      nav.push(btn('Change period', '', () => { done(); flow = { ...keep }; delete flow.period; delete flow.periodLabel; delete flow.from_date; delete flow.to_date; stack = []; picker = null; foldOld(); askPeriod(); }));
     }
     nav.push(btn('New request', '', () => { done(); showMenu(); }));
     holder.append(...nav); scroll();
@@ -317,7 +317,7 @@
 
   /* ---------- AI (typed questions) ---------- */
   function enterAI() {
-    picker && picker.remove(); picker = null; stack = [];
+    picker && picker.remove(); picker = null; stack = []; foldOld();
     const b = CFG.bot; const left = b.ownAi ? Infinity : b.sharedAi && b.limit > 0 ? b.limit - b.usedToday : 0;
     if (left <= 0) {
       const m = add('bot', !b.sharedAi && !b.ownAi ? 'AI questions need a Claude API key. Add your own key in ChatBot settings. The menu buttons stay free.' : b.limit <= 0 ? "Typed questions aren't included in your plan. You can add your own Claude API key in ChatBot settings." : "You've used today's AI questions. The menu still works, and AI questions reset tomorrow. You can also add your own Claude key in ChatBot settings.", 'cb-notice');
