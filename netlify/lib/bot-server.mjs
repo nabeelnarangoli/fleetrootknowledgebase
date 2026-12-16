@@ -7,7 +7,8 @@ import { FleetrootClient, FleetrootError, SERVERS } from './bot/fleetroot.mjs';
 import { runRequest, testConnection, DEFAULT_MODEL } from './bot/service.mjs';
 import { AIError } from './bot/agent.mjs';
 
-export const BOT_DEFAULTS = { enabled: true, dailyLimit: 20, model: DEFAULT_MODEL };
+// selfSetup: customers may enter or change their own keys. Off = only the admin sets up each customer's ChatBot.
+export const BOT_DEFAULTS = { enabled: true, dailyLimit: 20, model: DEFAULT_MODEL, selfSetup: false };
 export const PRODUCTS = ['fleet', 'delivery', 'commute'];
 const TIMEZONES = ['Asia/Dubai', 'Asia/Muscat', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Kuwait', 'Asia/Kolkata', 'Asia/Karachi', 'Africa/Cairo', 'Europe/London', 'UTC'];
 const OWN_KEY_DAILY_CAP = 300; // safety cap for questions paid with the customer's own Claude key
@@ -43,7 +44,7 @@ export function botStatus(u, botSettings, e, usageToday) {
   const limit = u.botLimit ?? botSettings.dailyLimit;
   return {
     configured: !!b.fr, server: b.server || 'live', timezone: b.tz || 'Asia/Dubai', products: b.products || PRODUCTS, fleetrootKey: b.frHint || '', ownAi, aiKey: b.aiHint || '',
-    configuredAt: b.at || null, off: !!u.botOff, enabled: botSettings.enabled && !u.botOff, limit, limitCustom: u.botLimit !== undefined && u.botLimit !== null,
+    configuredAt: b.at || null, selfSetup: !!botSettings.selfSetup, off: !!u.botOff, enabled: botSettings.enabled && !u.botOff, limit, limitCustom: u.botLimit !== undefined && u.botLimit !== null,
     sharedAi: !!e.ANTHROPIC_API_KEY, usedToday: usageToday?.ai || 0, ownUsedToday: usageToday?.aiOwn || 0, menuToday: usageToday?.menu || 0, lastUsed: b.lastUsed || null,
   };
 }
@@ -62,6 +63,31 @@ export function botApi(ctx) {
     return id;
   }
 
+  // Checks and saves a ChatBot setup for one customer (used by the customer and by the admin).
+  async function saveSetup(u, body, users) {
+        const b = { ...(u.bot || {}) };
+        const server = body.server === 'demo' ? 'demo' : 'live';
+        const tz = TIMEZONES.includes(body.timezone) ? body.timezone : 'Asia/Dubai';
+        const products = Array.isArray(body.products) ? body.products.filter((p) => PRODUCTS.includes(p)) : PRODUCTS;
+        const frKey = String(body.fleetrootKey || '').trim();
+        if (!frKey && !b.fr) return { status: 400, error: 'Paste your Fleetroot API key.', field: 'fleetrootKey' };
+        if (frKey && (frKey.length < 10 || frKey.length > 400)) return { status: 400, error: 'That does not look like a Fleetroot API key. Copy it again from Setting → Integrations → API Key.', field: 'fleetrootKey' };
+        const aiKey = String(body.aiKey || '').trim();
+        if (aiKey && !/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(aiKey)) return { status: 400, error: 'That does not look like a Claude API key. It starts with sk-ant-.', field: 'aiKey' };
+        let check = null;
+        if (frKey || server !== b.server) {
+          const fr = new FleetrootClient({ apiKey: frKey || decrypt(ekey, b.fr), baseUrl: SERVERS[server], timezone: tz, fetchImpl: ctx.fleetrootFetch, timeoutMs: 8000 });
+          check = await testConnection(fr);
+          if (!check.ok) return { status: 400, error: check.error, field: 'fleetrootKey' };
+        }
+        if (frKey) { b.fr = encrypt(ekey, frKey); b.frHint = last4(frKey); }
+        if (aiKey) { b.ai = encrypt(ekey, aiKey); b.aiHint = last4(aiKey); }
+        if (body.clearAiKey) { delete b.ai; delete b.aiHint; }
+        Object.assign(b, { server, tz, products, at: new Date().toISOString() });
+        u.bot = b; await users.setJSON(u.id, u);
+        return { check };
+  }
+
   return {
     // ---------- signed-in customer ----------
     async user(path, method, body, u, users) {
@@ -70,29 +96,13 @@ export function botApi(ctx) {
         return json(200, { bot: botStatus(u, bs, e, await usageOf(u)), servers: Object.keys(SERVERS), timezones: TIMEZONES, products: PRODUCTS, globalOff: !bs.enabled });
       }
       if (path === '/bot/config' && method === 'PUT') {
-        const b = { ...(u.bot || {}) };
-        const server = body.server === 'demo' ? 'demo' : 'live';
-        const tz = TIMEZONES.includes(body.timezone) ? body.timezone : 'Asia/Dubai';
-        const products = Array.isArray(body.products) ? body.products.filter((p) => PRODUCTS.includes(p)) : PRODUCTS;
-        const frKey = String(body.fleetrootKey || '').trim();
-        if (!frKey && !b.fr) return json(400, { error: 'Paste your Fleetroot API key.', field: 'fleetrootKey' });
-        if (frKey && (frKey.length < 10 || frKey.length > 400)) return json(400, { error: 'That does not look like a Fleetroot API key. Copy it again from Setting → Integrations → API Key.', field: 'fleetrootKey' });
-        const aiKey = String(body.aiKey || '').trim();
-        if (aiKey && !/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(aiKey)) return json(400, { error: 'That does not look like a Claude API key. It starts with sk-ant-.', field: 'aiKey' });
-        let check = null;
-        if (frKey || server !== b.server) {
-          const fr = new FleetrootClient({ apiKey: frKey || decrypt(ekey, b.fr), baseUrl: SERVERS[server], timezone: tz, fetchImpl: ctx.fleetrootFetch, timeoutMs: 8000 });
-          check = await testConnection(fr);
-          if (!check.ok) return json(400, { error: check.error, field: 'fleetrootKey' });
-        }
-        if (frKey) { b.fr = encrypt(ekey, frKey); b.frHint = last4(frKey); }
-        if (aiKey) { b.ai = encrypt(ekey, aiKey); b.aiHint = last4(aiKey); }
-        if (body.clearAiKey) { delete b.ai; delete b.aiHint; }
-        Object.assign(b, { server, tz, products, at: new Date().toISOString() });
-        u.bot = b; await users.setJSON(u.id, u);
-        return json(200, { bot: botStatus(u, bs, e, await usageOf(u)), check });
+        if (!bs.selfSetup) return json(403, { error: 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.' });
+        const r = await saveSetup(u, body, users);
+        if (r.error) return json(r.status, { error: r.error, field: r.field });
+        return json(200, { bot: botStatus(u, bs, e, await usageOf(u)), check: r.check });
       }
       if (path === '/bot/config' && method === 'DELETE') {
+        if (!bs.selfSetup) return json(403, { error: 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.' });
         delete u.bot; await users.setJSON(u.id, u);
         return json(200, { bot: botStatus(u, bs, e, null) });
       }
@@ -106,10 +116,11 @@ export function botApi(ctx) {
         if (kind === 'menu' && (used.menu || 0) >= MENU_DAILY_CAP) return json(429, { error: "You've reached today's limit for menu requests. Try again tomorrow." });
         if (kind === 'ask') {
           const st = botStatus(u, bs, e, used);
+          const more = bs.selfSetup ? ' You can add your own Claude API key in ChatBot settings.' : ' Contact Fleetroot support for more.';
           if (st.ownAi) { if (st.ownUsedToday >= OWN_KEY_DAILY_CAP) return json(429, { error: "You've reached today's safety limit for AI questions. Try again tomorrow." }); }
-          else if (!st.sharedAi) return json(403, { error: 'AI questions need a Claude API key. Add your own in ChatBot settings, or use the menu buttons.', needKey: true });
-          else if (st.limit <= 0) return json(403, { error: "Typed questions aren't included in your plan. Use the menu buttons, or add your own Claude API key in ChatBot settings.", needKey: true });
-          else if (st.usedToday >= st.limit) return json(429, { error: `You've used today's ${st.limit} AI questions. The menu buttons still work, and AI questions reset tomorrow. You can also add your own Claude API key in ChatBot settings.`, needKey: true });
+          else if (!st.sharedAi) return json(403, { error: 'AI questions are not available yet. The menu buttons still work.' + more, needKey: true });
+          else if (st.limit <= 0) return json(403, { error: "Typed questions aren't included in your plan. Use the menu buttons." + more, needKey: true });
+          else if (st.usedToday >= st.limit) return json(429, { error: `You've used today's ${st.limit} AI questions. The menu buttons still work, and AI questions reset tomorrow.` + more, needKey: true });
           if (!String(body.message || '').trim()) return json(400, { error: 'Type a question first.' });
         }
         const input = {
@@ -159,11 +170,17 @@ export function botApi(ctx) {
         for (const b of blobs) { const [d, uid] = b.key.split('/'); if (!d) continue; const v = (await usage.get(b.key, { type: 'json' })) || {}; (days[d] ||= {})[uid] = v; }
         return json(200, { days });
       }
-      const m = path.match(/^\/admin\/users\/([a-f0-9]{40}|u[0-9a-f]{8}a{31})\/(chats|chat|logins)$/);
+      const m = path.match(/^\/admin\/users\/([a-f0-9]{40}|u[0-9a-f]{8}a{31})\/(chats|chat|logins|bot)$/);
       if (!m) return null;
       const u = await users.get(m[1], { type: 'json' });
       if (!u) return json(404, { error: 'Customer not found.' });
       if (m[2] === 'logins') return json(200, { logins: u.loginLog || [] });
+      if (m[2] === 'bot' && method === 'PUT') {
+        const r = await saveSetup(u, body, users);
+        if (r.error) return json(r.status, { error: r.error, field: r.field });
+        return json(200, { ok: true, check: r.check });
+      }
+      if (m[2] === 'bot') return json(405, { error: 'Not allowed.' });
       if (m[2] === 'chats') {
         const { blobs } = await chats.list({ prefix: u.id + '/' });
         const list = [];

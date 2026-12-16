@@ -171,7 +171,7 @@
           <label class="toggle" title="Show or hide the Arabic text"><input type="checkbox" id="artog" ${AR() ? 'checked' : ''}><span class="lbl">العربية</span></label>
           <div class="menuwrap"><button type="button" class="avatar" id="me" aria-label="Your account">${esc(initials)}</button>
           <div class="menu" hidden><div class="who"><b>${esc(ME.name)}</b><small>${esc(ME.email)}</small></div>
-          <button type="button" data-a="profile">Profile and password</button>${window.FRBot ? '<button type="button" data-a="bot">ChatBot settings</button>' : ''}<a href="https://track.fleetroot.com/" target="_blank" rel="noopener">Open Fleetroot ↗</a><button type="button" data-a="out">Sign out</button></div></div>
+          <button type="button" data-a="profile">Profile and password</button>${window.FRBot ? '<button type="button" data-a="bot" hidden>ChatBot settings</button>' : ''}<a href="https://track.fleetroot.com/" target="_blank" rel="noopener">Open Fleetroot ↗</a><button type="button" data-a="out">Sign out</button></div></div>
         </div></div></header>
       <div class="shell"><aside class="rail" id="rail"></aside><main class="main" id="main"></main></div>`;
     $('#artog').onchange = (e) => { store.set('fr-kb-ar', e.target.checked ? '1' : '0'); document.body.classList.toggle('noar', !e.target.checked); player && player.refresh(); };

@@ -92,14 +92,15 @@
       if (path === '/admin/users' && method === 'GET') return res(200, { users: Object.values(db.users).map((u) => ({ ...pub(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
       if (path === '/admin/settings') {
         if (method === 'PATCH') { if (body.allowSignup !== undefined) s.allowSignup = !!body.allowSignup; if (body.modules) Object.assign(s.modules, body.modules);
-          if (body.bot) { const b = botSet(); if (body.bot.enabled !== undefined) b.enabled = !!body.bot.enabled; if (body.bot.dailyLimit !== undefined) b.dailyLimit = Math.max(0, Math.min(1000, parseInt(body.bot.dailyLimit, 10) || 0)); if (body.bot.model !== undefined) b.model = clean(body.bot.model, 60) || 'claude-sonnet-5-5'; s.bot = b; }
+          if (body.bot) { const b = botSet(); if (body.bot.enabled !== undefined) b.enabled = !!body.bot.enabled; if (body.bot.dailyLimit !== undefined) b.dailyLimit = Math.max(0, Math.min(1000, parseInt(body.bot.dailyLimit, 10) || 0)); if (body.bot.selfSetup !== undefined) b.selfSetup = !!body.bot.selfSetup; if (body.bot.model !== undefined) b.model = clean(body.bot.model, 60) || 'claude-sonnet-5-5'; s.bot = b; }
           commit(); }
         return res(200, { ...s, bot: botSet(), mail: mailInfo, ai: { sharedKey: true, encKey: true } });
       }
       if (path === '/admin/bot/usage') return res(200, { days: db.botUsage || {} });
-      const bm = path.match(/^\/admin\/users\/([^/]+)\/(chats|logins)$/);
+      const bm = path.match(/^\/admin\/users\/([^/]+)\/(chats|logins|bot)$/);
       if (bm) { const u = db.users[bm[1]]; if (!u) return res(404, { error: 'Customer not found.' });
         if (bm[2] === 'logins') return res(200, { logins: u.loginLog || [] });
+        if (bm[2] === 'bot') return method === 'PUT' ? saveSetup(u, body) : res(405, { error: 'Not allowed.' });
         return res(200, { chats: Object.values((db.botChats || {})[u.id] || {}).sort((a, b) => (b.updated || '').localeCompare(a.updated || '')) }); }
       if (path === '/admin/stats') return res(200, { stats: db.stats });
       if (path === '/admin/test-mail') { mail(clean(body.to, 100), 'Fleetroot Knowledge Base: test email', '', ''); return res(200, { ok: true }); }
@@ -128,12 +129,12 @@
   /* ---------------- ChatBot (preview): the real bot code runs in the browser against a pretend Fleetroot account ---------------- */
   const TZS = ['Asia/Dubai', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Kuwait', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Kolkata', 'Africa/Cairo', 'Europe/London', 'UTC'];
   const PRODUCTS = ['fleet', 'delivery', 'commute'];
-  const botSet = () => ({ enabled: true, dailyLimit: 20, model: 'claude-sonnet-5-5', ...(db.settings.bot || {}) });
+  const botSet = () => ({ enabled: true, dailyLimit: 20, model: 'claude-sonnet-5-5', selfSetup: false, ...(db.settings.bot || {}) });
   const day = () => new Date().toISOString().slice(0, 10);
   const usageOf = (u) => ((db.botUsage || {})[day()] || {})[u.id] || {};
   function botStatus(u) {
     const b = u.bot || {}, bs = botSet(), us = usageOf(u);
-    return { configured: !!b.frHint, server: b.server || 'live', timezone: b.tz || 'Asia/Dubai', products: b.products || PRODUCTS, fleetrootKey: b.frHint || '', ownAi: !!b.aiHint, aiKey: b.aiHint || '', configuredAt: b.at || null,
+    return { configured: !!b.frHint, server: b.server || 'live', timezone: b.tz || 'Asia/Dubai', products: b.products || PRODUCTS, fleetrootKey: b.frHint || '', ownAi: !!b.aiHint, aiKey: b.aiHint || '', configuredAt: b.at || null, selfSetup: !!bs.selfSetup,
       off: !!u.botOff, enabled: bs.enabled && !u.botOff, limit: u.botLimit ?? bs.dailyLimit, limitCustom: u.botLimit != null, sharedAi: true, usedToday: us.ai || 0, ownUsedToday: us.aiOwn || 0, menuToday: us.menu || 0, lastUsed: b.lastUsed || null };
   }
   const JOBS = {};
@@ -147,7 +148,17 @@
   async function botUser(path, method, body, u) {
     const bs = botSet();
     if (path === '/bot/config' && method === 'GET') return res(200, { bot: botStatus(u), servers: ['live', 'demo'], timezones: TZS, products: PRODUCTS, globalOff: !bs.enabled });
+    const SELF_OFF = 'Your ChatBot is set up by Fleetroot support. Contact support@fleetroot.com to change it.';
     if (path === '/bot/config' && method === 'PUT') {
+      if (!bs.selfSetup) return res(403, { error: SELF_OFF });
+      return saveSetup(u, body);
+    }
+    if (path === '/bot/config' && method === 'DELETE') { if (!bs.selfSetup) return res(403, { error: SELF_OFF }); delete u.bot; commit(); return res(200, { bot: botStatus(u) }); }
+    return botRun(path, method, body, u, bs);
+  }
+  // checks and saves one customer's setup (the customer, or the admin for them)
+  function saveSetup(u, body) {
+    {
       const b = { ...(u.bot || {}) }; const fr = String(body.fleetrootKey || '').trim(), ai = String(body.aiKey || '').trim();
       if (!fr && !b.frHint) return res(400, { error: 'Paste your Fleetroot API key.' });
       if (fr && fr.length < 10) return res(400, { error: 'That does not look like a Fleetroot API key. Copy it again from Setting → Integrations → API Key.' });
@@ -156,9 +167,10 @@
       // the preview keeps only the last 4 characters; the live site stores keys encrypted on the server
       if (fr) b.frHint = last4(fr); if (ai) b.aiHint = last4(ai); if (body.clearAiKey) delete b.aiHint;
       Object.assign(b, { server: body.server === 'demo' ? 'demo' : 'live', tz: TZS.includes(body.timezone) ? body.timezone : 'Asia/Dubai', products: (body.products || PRODUCTS).filter((p) => PRODUCTS.includes(p)), at: now() });
-      u.bot = b; commit(); return res(200, { bot: botStatus(u), check: { ok: true, vehicles: 12 } });
+      u.bot = b; commit(); return res(200, { ok: true, bot: botStatus(u), check: { ok: true, vehicles: 12 } });
     }
-    if (path === '/bot/config' && method === 'DELETE') { delete u.bot; commit(); return res(200, { bot: botStatus(u) }); }
+  }
+  async function botRun(path, method, body, u, bs) {
     if (path === '/bot/run' && method === 'POST') {
       if (!bs.enabled) return res(403, { error: 'The ChatBot is switched off at the moment.' });
       if (u.botOff) return res(403, { error: 'The ChatBot is switched off for your account. Contact Fleetroot support.' });

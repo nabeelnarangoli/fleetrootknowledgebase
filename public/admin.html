@@ -42,6 +42,7 @@
   .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .mini { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--pill); padding: 6px 12px; font: 500 13px var(--f-body); cursor: pointer; white-space: nowrap; }
   .mini:hover { background: var(--sunk); } .mini.danger { color: var(--bad); }
+  .mini.pri { background: var(--violet); border-color: var(--violet); color: #fff; } .mini.pri:hover { filter: brightness(1.08); background: var(--violet); }
   .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; display: grid; gap: 14px; }
   .panel h2 { font-size: 20px; }
@@ -63,6 +64,9 @@
   .limin { width: 120px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; font: 14px var(--f-body); background: var(--surface); color: var(--ink); }
   .botf { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; } .botf .field { flex: 1; min-width: 200px; }
   .modal.wide { max-width: 760px; }
+  .bsf { display: grid; gap: 12px; } .bsf .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 520px) { .bsf .row2 { grid-template-columns: 1fr; } }
+  .bs-prods { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; } .bs-prods legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
+  .bsf .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; } .bsf .err { color: var(--bad, #c0392b); min-height: 1em; margin: 0; }
   .chat { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; } .chat + .chat { margin-top: 8px; }
   .chat summary { cursor: pointer; display: grid; gap: 2px; } .chat summary small { color: var(--muted); font-size: 13px; }
   .turn { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; font-size: 14px; } .chat[open] summary { margin-bottom: 8px; }

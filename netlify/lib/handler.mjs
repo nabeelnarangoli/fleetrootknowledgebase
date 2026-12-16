@@ -280,6 +280,7 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
           if (body.bot && typeof body.bot === 'object') {
             if (body.bot.enabled !== undefined) cur.bot.enabled = !!body.bot.enabled;
             if (body.bot.dailyLimit !== undefined) cur.bot.dailyLimit = Math.max(0, Math.min(1000, parseInt(body.bot.dailyLimit, 10) || 0));
+            if (body.bot.selfSetup !== undefined) cur.bot.selfSetup = !!body.bot.selfSetup;
             if (body.bot.model !== undefined) cur.bot.model = clean(body.bot.model, 60) || BOT_DEFAULTS.model;
           }
           await meta.setJSON('settings', cur);

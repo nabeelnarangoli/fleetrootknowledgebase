@@ -60,6 +60,7 @@
     USERS = u.users; SETTINGS = s; STATS = k.stats || {};
   }
   function render() {
+    if (!SETTINGS) { $$('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB)); return; } // still loading; the tab opens once data arrives
     $$('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB));
     ({ customers, chatbot, guides, settings })[TAB]();
   }
@@ -142,7 +143,7 @@
     const today = USERS.reduce((a, u) => a + (u.bot?.usedToday || 0) + (u.bot?.ownUsedToday || 0), 0);
     const menu = USERS.reduce((a, u) => a + (u.bot?.menuToday || 0), 0);
     const list = people.filter((u) => !BOTF || `${u.name} ${u.email} ${u.company}`.toLowerCase().includes(BOTF));
-    $('.adm').innerHTML = `<div class="head"><div><h1>ChatBot</h1><p class="muted">Each customer connects the ChatBot with their own Fleetroot API key. Menu buttons are free; typed questions use AI.</p></div></div>
+    $('.adm').innerHTML = `<div class="head"><div><h1>ChatBot</h1><p class="muted">${bs.selfSetup ? 'Customers can set up the ChatBot with their own Fleetroot API key, or you can set it up for them here.' : "You set up each customer's ChatBot here with their Fleetroot API key. Customers can't see or change the keys."} Menu buttons are free; typed questions use AI.</p></div></div>
       ${!bs.enabled ? '<p class="banner warn"><b>The ChatBot is switched off for everyone.</b> Switch it on in <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
       ${!ai.sharedKey ? '<p class="banner warn"><b>No shared AI key yet.</b> Customers can use the menu buttons, and typed questions work only for customers who add their own Claude key. See <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
       <div class="statgrid"><div><b>${set.length}</b><span>set up of ${people.length} customers</span></div><div><b>${today}</b><span>AI questions today</span></div><div><b>${menu}</b><span>menu reports today</span></div><div><b>${bs.dailyLimit ?? 20}</b><span>default AI questions a day</span></div></div>
@@ -166,7 +167,7 @@
       <td><input class="limin" type="number" min="0" max="1000" inputmode="numeric" data-lim="${u.id}" value="${b.limitCustom ? b.limit : ''}" placeholder="${(SETTINGS.bot || {}).dailyLimit ?? 20} (default)" aria-label="Daily AI questions for ${esc(u.name)}">${lim}</td>
       <td class="num">${b.usedToday || 0} AI${b.ownUsedToday ? ` + ${b.ownUsedToday} own` : ''}<small>${b.menuToday || 0} menu</small></td>
       <td>${b.lastUsed ? ago(b.lastUsed) : '–'}</td>
-      <td><div class="acts"><button type="button" class="mini" data-b="chats" data-id="${u.id}">View chats</button>${b.configured ? `<button type="button" class="mini danger" data-b="reset" data-id="${u.id}">Reset keys</button>` : ''}</div></td></tr>`;
+      <td><div class="acts"><button type="button" class="mini ${b.configured ? '' : 'pri'}" data-b="setup" data-id="${u.id}">${b.configured ? 'Edit setup' : 'Set up'}</button><button type="button" class="mini" data-b="chats" data-id="${u.id}">View chats</button>${b.configured ? `<button type="button" class="mini danger" data-b="reset" data-id="${u.id}">Reset keys</button>` : ''}</div></td></tr>`;
   }
   async function botPatch(id, body, msg, input) {
     try { await API.call('/admin/users/' + id, { method: 'PATCH', body }); toast(msg); await load(); chatbot(); }
@@ -175,7 +176,34 @@
   async function botAct(a, id) {
     const u = USERS.find((x) => x.id === id); if (!u) return;
     if (a === 'chats') return chats(u);
+    if (a === 'setup') return botSetup(u);
     if (a === 'reset' && (await confirmBox('Reset ChatBot keys?', `The saved Fleetroot and Claude keys for <b>${esc(u.name)}</b> are deleted. They have to set up the ChatBot again.`, 'Reset keys', true))) botPatch(id, { resetBot: true }, 'Keys removed');
+  }
+  // The admin enters a customer's Fleetroot API key (and optional Claude key). Keys are checked, then stored encrypted.
+  function botSetup(u) {
+    const b = u.bot || {}; const tzs = ['Asia/Dubai', 'Asia/Muscat', 'Asia/Riyadh', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Kuwait', 'Asia/Kolkata', 'Asia/Karachi', 'Africa/Cairo', 'Europe/London', 'UTC'];
+    modal(`<h2>${b.configured ? 'Edit ChatBot setup' : 'Set up ChatBot'}</h2><p class="muted">For <b>${esc(u.name)}</b> (${esc(u.email)}). Get the key from the customer's Fleetroot account: gear icon → <b>Setting</b> → <b>Integrations</b> → <b>API Key</b>.</p>
+      <form id="bsf" class="bsf" novalidate>
+        <div class="field"><label for="bs-fr">Fleetroot API key<span class="ar">${b.configured ? `saved ${esc(b.fleetrootKey)}; leave empty to keep it` : 'required'}</span></label><input id="bs-fr" type="password" autocomplete="off" spellcheck="false" placeholder="${b.configured ? 'Paste a new key to replace it' : 'Paste the API key'}"></div>
+        <div class="row2"><div class="field"><label for="bs-srv">Server</label><select id="bs-srv"><option value="live" ${b.server !== 'demo' ? 'selected' : ''}>Live account</option><option value="demo" ${b.server === 'demo' ? 'selected' : ''}>Demo account</option></select></div>
+          <div class="field"><label for="bs-tz">Time zone</label><select id="bs-tz">${tzs.map((t) => `<option ${t === (b.timezone || 'Asia/Dubai') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+        <fieldset class="bs-prods"><legend>Products the customer uses</legend>${[['fleet', 'Fleet Management'], ['delivery', 'Last Mile Delivery'], ['commute', 'School Commute']].map(([k, t]) => `<label><input type="checkbox" value="${k}" ${(b.products || ['fleet', 'delivery', 'commute']).includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
+        <div class="field"><label for="bs-ai">Customer's own Claude API key<span class="ar">${b.ownAi ? `saved ${esc(b.aiKey)}` : 'optional'}</span></label><input id="bs-ai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></div>
+        ${b.ownAi ? '<label class="chk"><input type="checkbox" id="bs-aiclr"> Remove the saved Claude key</label>' : ''}
+        <p class="err" role="alert"></p>
+        <div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">${b.configured ? 'Save' : 'Connect'}</button></div></form>`,
+    (m, close) => {
+      $('#bs-fr', m).focus();
+      $('#bsf', m).onsubmit = async (e) => {
+        e.preventDefault(); const btn = $('button[type=submit]', m), err = $('.err', m); err.textContent = '';
+        const body = { fleetrootKey: $('#bs-fr', m).value.trim(), server: $('#bs-srv', m).value, timezone: $('#bs-tz', m).value,
+          products: [...m.querySelectorAll('.bs-prods input:checked')].map((i) => i.value), aiKey: $('#bs-ai', m).value.trim(), clearAiKey: !!$('#bs-aiclr', m)?.checked };
+        if (!body.products.length) { err.textContent = 'Pick at least one product.'; return; }
+        btn.disabled = true; btn.textContent = 'Checking the key…';
+        try { const d = await API.call('/admin/users/' + u.id + '/bot', { method: 'PUT', body }); close(); toast(d.check?.vehicles != null ? `Connected. ${d.check.vehicles} vehicle(s) found.` : 'ChatBot setup saved'); await load(); chatbot(); }
+        catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = b.configured ? 'Save' : 'Connect'; }
+      };
+    });
   }
   function usageTable() {
     const name = Object.fromEntries(USERS.map((u) => [u.id, u.name]));
@@ -219,6 +247,7 @@
         ${KB.modules.map((x) => `<label class="sw toggle"><span><b>${esc(x.name.en)}</b><small>${KB.topics.filter((t) => t.module === x.id).length} guides written</small></span><input type="checkbox" data-mod="${x.id}" ${SETTINGS.modules[x.id] ? 'checked' : ''}></label>`).join('')}</section>
       <section class="panel"><h2>ChatBot</h2>
         <label class="sw toggle"><span><b>ChatBot for customers</b><small>Shows the ChatBot button to signed-in customers. You can also switch it off for one customer in the ChatBot tab.</small></span><input type="checkbox" id="s-bot" ${SETTINGS.bot?.enabled ? 'checked' : ''}></label>
+        <label class="sw toggle"><span><b>Customers can set up the ChatBot themselves</b><small>Off: you enter each customer's Fleetroot API key in the ChatBot tab, and customers don't see the key settings. On: customers also see ChatBot settings and can enter or change their own keys.</small></span><input type="checkbox" id="s-self" ${SETTINGS.bot?.selfSetup ? 'checked' : ''}></label>
         <form id="bf" class="botf"><div class="field"><label for="b-lim">AI questions a day per customer<span class="ar">default; 0 = menu only</span></label><input id="b-lim" type="number" min="0" max="1000" value="${SETTINGS.bot?.dailyLimit ?? 20}"></div>
           <div class="field"><label for="b-model">AI model</label><input id="b-model" value="${esc(SETTINGS.bot?.model || '')}" spellcheck="false" maxlength="60"></div><button class="btn" type="submit">Save</button></form>
         <p class="banner ${SETTINGS.ai?.sharedKey ? 'ok' : 'warn'}">${SETTINGS.ai?.sharedKey ? '<b>Shared AI key is set.</b> Typed questions are billed to your Claude account, up to the daily limit above. Customers who add their own Claude key are billed on their key instead.' : '<b>No shared AI key.</b> Only customers who add their own Claude key can ask typed questions. The menu buttons work for everyone.'}</p>
@@ -241,6 +270,7 @@
       </section>`;
     $('#s-signup').onchange = (e) => save({ allowSignup: e.target.checked }, e.target.checked ? 'Sign-up is open' : 'Sign-up is closed', e.target);
     $('#s-bot').onchange = (e) => save({ bot: { enabled: e.target.checked } }, e.target.checked ? 'ChatBot switched on' : 'ChatBot switched off', e.target);
+    $('#s-self').onchange = (e) => save({ bot: { selfSetup: e.target.checked } }, e.target.checked ? 'Customers can now set up their own keys' : 'Only you can set up customer keys now', e.target);
     $('#bf').onsubmit = async (e) => { e.preventDefault(); try { SETTINGS = await API.call('/admin/settings', { method: 'PATCH', body: { bot: { dailyLimit: +$('#b-lim').value, model: $('#b-model').value.trim() } } }); toast('ChatBot settings saved'); } catch (x) { toast(x.message, true); } };
     $$('[data-mod]').forEach((i) => (i.onchange = () => save({ modules: { [i.dataset.mod]: i.checked } }, i.checked ? 'Module shown to customers' : 'Module hidden', i)));
     const tm = $('#tm'); if (tm) tm.onsubmit = async (e) => { e.preventDefault(); try { await API.call('/admin/test-mail', { method: 'POST', body: { to: $('#t-to').value } }); toast('Test email sent'); } catch (x) { toast(x.message, true); } };

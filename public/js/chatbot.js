@@ -64,11 +64,12 @@
       $('#cb-in').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askAI($('#cb-in').value); } });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#cb-panel').hidden) close(); });
     }
+    API.call('/bot/config').then((c) => { if (!CFG) { CFG = c; syncMenu(); } }, () => {});
   }
   function unmount() { $('#cb-fab')?.remove(); $('#cb-panel')?.remove(); opts = null; CFG = null; booted = false; session = null; }
   async function open(view) {
     $('#cb-panel').hidden = false; document.body.classList.add('cb-open'); $('#cb-fab').hidden = true;
-    if (view === 'settings') return settings();
+    if (view === 'settings' && CFG?.bot?.selfSetup) { booted = true; return settings(); }
     if (!booted) { booted = true; await home(); }
   }
   function close() { $('#cb-panel').hidden = true; document.body.classList.remove('cb-open'); $('#cb-fab').hidden = false; }
@@ -97,14 +98,18 @@
   }
 
   /* ---------- setup ---------- */
-  async function loadCfg() { CFG = await API.call('/bot/config'); return CFG; }
+  async function loadCfg() { CFG = await API.call('/bot/config'); syncMenu(); return CFG; }
+  // the account menu's "ChatBot settings" item shows only when customers may set up their own keys
+  function syncMenu() { document.querySelectorAll('.menu [data-a="bot"]').forEach((b) => (b.hidden = !CFG?.bot?.selfSetup)); }
   async function home() {
     flow = {}; exitAI(); log().innerHTML = ''; picker = null; stack = [];
     try { await loadCfg(); } catch (x) { add('bot', x.message, 'cb-notice'); return; }
     const b = CFG.bot;
+    $('#cb-set').hidden = !b.selfSetup; // only when the admin lets customers set up their own keys
     $('#cb-sub').textContent = b.configured ? `${b.server === 'demo' ? 'Demo server' : 'Live account'} · key ${b.fleetrootKey}` : 'Not set up yet';
     if (CFG.globalOff) return add('bot', 'The ChatBot is switched off at the moment. Please try again later.', 'cb-notice');
     if (b.off) return add('bot', 'The ChatBot is switched off for your account. Contact Fleetroot support at support@fleetroot.com.', 'cb-notice');
+    if (!b.configured && !b.selfSetup) return add('bot', "Your ChatBot isn't connected to your Fleetroot account yet. Fleetroot support sets it up for you. Contact **support@fleetroot.com**.", 'cb-notice');
     if (!b.configured) return settings(true);
     if (window.FR_PREVIEW) add('bot', '**Preview only:** these answers use a pretend sample account, not the API key you entered. Your own account data appears on the live site.', 'cb-notice');
     const hello = box(); hello.appendChild(el('p', '', `Hi ${(ME.name || '').split(/\s+/)[0]}. Pick a report below; the answer appears here.`));
@@ -116,9 +121,10 @@
     if (!opts) { hello.appendChild(el('p', 'cb-notice', 'Could not load your account: ' + optsErr)); hello.appendChild(retryRow()); return; }
     showMenu();
   }
-  function retryRow() { const r = el('div', 'cb-acts'); const b = el('button', '', 'Try again'); b.type = 'button'; b.onclick = () => { opts = null; home(); }; const s = el('button', '', 'ChatBot settings'); s.type = 'button'; s.onclick = () => settings(); r.append(b, s); return r; }
+  function retryRow() { const r = el('div', 'cb-acts'); const b = el('button', '', 'Try again'); b.type = 'button'; b.onclick = () => { opts = null; home(); }; r.appendChild(b); if (CFG?.bot?.selfSetup) { const s = el('button', '', 'ChatBot settings'); s.type = 'button'; s.onclick = () => settings(); r.appendChild(s); } return r; }
 
   function settings(first) {
+    if (!CFG?.bot?.selfSetup) return home();
     exitAI(); log().innerHTML = '';
     const b = CFG?.bot || {}; const tzs = CFG?.timezones || ['Asia/Dubai'];
     const p = box(); p.classList.add('cb-setup');
@@ -320,8 +326,9 @@
     picker && picker.remove(); picker = null; stack = []; foldOld();
     const b = CFG.bot; const left = b.ownAi ? Infinity : b.sharedAi && b.limit > 0 ? b.limit - b.usedToday : 0;
     if (left <= 0) {
-      const m = add('bot', !b.sharedAi && !b.ownAi ? 'AI questions need a Claude API key. Add your own key in ChatBot settings. The menu buttons stay free.' : b.limit <= 0 ? "Typed questions aren't included in your plan. You can add your own Claude API key in ChatBot settings." : "You've used today's AI questions. The menu still works, and AI questions reset tomorrow. You can also add your own Claude key in ChatBot settings.", 'cb-notice');
-      const a = el('div', 'cb-acts'); const s = el('button', '', 'ChatBot settings'); s.type = 'button'; s.onclick = () => settings(); const h = el('button', '', 'Menu'); h.type = 'button'; h.onclick = () => { m.querySelector('.cb-acts')?.remove(); showMenu(); }; a.append(s, h); m.appendChild(a); return;
+      const own = b.selfSetup ? ' You can add your own Claude API key in ChatBot settings.' : ' Contact Fleetroot support for more.';
+      const m = add('bot', (!b.sharedAi && !b.ownAi ? 'AI questions are not available yet. The menu buttons stay free.' : b.limit <= 0 ? "Typed questions aren't included in your plan." : "You've used today's AI questions. The menu still works, and AI questions reset tomorrow.") + own, 'cb-notice');
+      const a = el('div', 'cb-acts'); if (b.selfSetup) { const s = el('button', '', 'ChatBot settings'); s.type = 'button'; s.onclick = () => settings(); a.appendChild(s); } const h = el('button', '', 'Menu'); h.type = 'button'; h.onclick = () => { m.querySelector('.cb-acts')?.remove(); showMenu(); }; a.appendChild(h); m.appendChild(a); return;
     }
     add('bot', `Type your question below. ${b.ownAi ? 'It is answered using your own Claude key.' : `Each question uses 1 of today's AI questions (**${left}** left).`} For standard reports, the menu is free and faster.\n\nExamples: “Which vehicles overspeeded yesterday?” · “Top 5 drivers by km this month as Excel” · “How do I bulk import tasks?”`);
     $('#cb-form').hidden = false; $('#cb-in').disabled = false; $('#cb-send').disabled = false; $('#cb-in').focus(); scroll();
@@ -339,7 +346,7 @@
       if (typeof d.ai_left === 'number' && CFG.bot) { CFG.bot.usedToday = CFG.bot.limit - d.ai_left; $('#cb-in').placeholder = d.ai_left > 0 ? `Ask another (${d.ai_left} left)` : 'No AI questions left today'; if (d.ai_left <= 0) $('#cb-in').disabled = true; }
     } catch (x) {
       w.remove(); const m = add('bot', x.message, 'cb-notice');
-      if (x.data?.needKey) { const a = el('div', 'cb-acts'); const s = el('button', '', 'ChatBot settings'); s.type = 'button'; s.onclick = () => settings(); a.appendChild(s); m.appendChild(a); }
+      if (x.data?.needKey && CFG?.bot?.selfSetup) { const a = el('div', 'cb-acts'); const s = el('button', '', 'ChatBot settings'); s.type = 'button'; s.onclick = () => settings(); a.appendChild(s); m.appendChild(a); }
     } finally { busy = false; $('#cb-send').disabled = $('#cb-in').disabled; if (!$('#cb-in').disabled) $('#cb-in').focus(); }
   }
 
