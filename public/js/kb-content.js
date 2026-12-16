@@ -1485,3 +1485,401 @@ window.KB = {
   };
   for (const t of window.KB.topics) if (MENU[t.id]) t.menu = MENU[t.id];
 })();
+
+/* =====================================================================
+   MODULE 2b: Last Mile Delivery, Scheduled (route-based trips)
+   Real screenshots: public/img/kb/lsc-*.jpg, captured at 1568 x 764 on a
+   Scheduled account. A trip = start point + waypoints (pickups or
+   deliveries) + end point. Test records were made for the captures and
+   removed afterwards.
+   ===================================================================== */
+(function () {
+  const KB = window.KB;
+  KB.subs = KB.subs || {};
+  KB.subs.lastmile = [
+    { id: 'ondemand', en: 'On-demand', ar: 'عند الطلب',
+      desc: { en: '**On-demand**: every task is one **pickup and delivery**, made from an on-demand order.', ar: '**عند الطلب**: كل مهمة هي **استلام وتسليم** واحد، تُنشأ من طلب فوري.' } },
+    { id: 'scheduled', en: 'Scheduled', ar: 'المجدول',
+      desc: { en: '**Scheduled**: every task is a **trip** on a route: a **start point**, many **waypoints** (each a pickup or a delivery) and an **end point**. Plan it with the route planner, or create the trip straight away.', ar: '**المجدول**: كل مهمة هي **رحلة** على مسار: **نقطة بداية** و**نقاط توقف** كثيرة (كل منها استلام أو تسليم) و**نقطة نهاية**. خطّطها بمخطط المسارات أو أنشئ الرحلة مباشرة.' } },
+  ];
+  Object.assign(KB.groups, {
+    sstart: { en: 'Scheduled: start here', ar: 'المجدول: ابدأ هنا' },
+    sorders: { en: 'Orders', ar: 'الطلبات' },
+    sroute: { en: 'Route planning and trips', ar: 'تخطيط المسارات والرحلات' },
+    sdispatch: { en: 'Dispatch and route monitoring', ar: 'الإسناد ومراقبة المسارات' },
+    ssettings: { en: 'Setting (Scheduled account)', ar: 'الإعدادات (حساب المجدول)' },
+    saddon: { en: 'Add-Ons explained', ar: 'شرح الإضافات Add-Ons' },
+  });
+  const T = (id, group, t, sum, steps, extra = {}) => ({ id, module: 'lastmile', sub: 'scheduled', group, t, sum, steps, ...extra });
+  const S = (en, ar) => ({ en, ar });
+  const B = (x1, y1, x2, y2) => [+((x1 + x2) / 2 / 15.68).toFixed(1), +((y1 + y2) / 2 / 7.64).toFixed(1), +((x2 - x1) / 15.68).toFixed(1), +((y2 - y1) / 7.64).toFixed(1)];
+  const D = (img, box, en, ar, act) => (act ? { img: 'lsc-' + img, at: B(...box), act, en, ar } : { img: 'lsc-' + img, at: B(...box), en, ar });
+  const L = 'look';
+
+  KB.topics.push(
+    /* ---------------- Start here ---------------- */
+    T('lsc-how', 'sstart', S('How Scheduled delivery works', 'كيف يعمل التوصيل المجدول'),
+      S('The difference from On-demand, and the three ways to create a trip.', 'الفرق عن التوصيل عند الطلب، والطرق الثلاث لإنشاء رحلة.'), [
+      S('**On-demand**: each order becomes one task with one pickup and one delivery.', '**عند الطلب**: يصبح كل طلب مهمة واحدة فيها استلام واحد وتسليم واحد.'),
+      S('**Scheduled**: one task is a **trip**. It starts at a **Start Point** (for example your warehouse), visits many **waypoints** (each one a **Pickup** or a **Delivery**) and ends at an **End Point**.', '**المجدول**: المهمة الواحدة **رحلة** تبدأ من **Start Point** (مثل المستودع)، وتمر بنقاط توقف كثيرة (كل منها **Pickup** أو **Delivery**)، وتنتهي عند **End Point**.'),
+      S('Way 1, with route optimisation: in **Orders**, tick the orders and click **PLAN ROUTE**. The route planner finds the best order of stops, then you dispatch the trip.', 'الطريقة 1، مع تحسين المسار: في **Orders** حدد الطلبات وانقر **PLAN ROUTE**. يجد مخطط المسارات أفضل ترتيب للتوقفات، ثم ترسل الرحلة.'),
+      S('Way 2, without optimisation: tick the orders and click **CREATE TRIP**. The trip is created in the order you chose.', 'الطريقة 2، بدون تحسين: حدد الطلبات وانقر **CREATE TRIP**. تُنشأ الرحلة بالترتيب الذي اخترته.'),
+      S('Way 3, by hand: in **Dispatch**, click the red **+** and choose **Create Task** to add the start point, waypoints and end point yourself, or **Bulk Import** many trips from Excel.', 'الطريقة 3، يدويًا: في **Dispatch** انقر **+** الأحمر واختر **Create Task** لإضافة نقطة البداية ونقاط التوقف ونقطة النهاية بنفسك، أو **Bulk Import** لاستيراد رحلات كثيرة من Excel.'),
+      S('Then follow each trip on **Dispatch**: planned against actual distance, every stop with its time and status.', 'ثم تابع كل رحلة في **Dispatch**: المسافة المخططة مقابل الفعلية، وكل توقف بوقته وحالته.'),
+    ], { kw: 'scheduled route trip waypoint start point end point via points difference on demand مجدول رحلة نقاط توقف',
+      note: S('Settings that are the same as On-demand (drivers, time windows, notifications, POD and more) are explained under **On-demand → Setting, page by page**.', 'الإعدادات المشتركة مع التوصيل عند الطلب (السائقون، الفترات الزمنية، الإشعارات، إثبات التسليم وغيرها) مشروحة في **On-demand ← Setting, page by page**.') }),
+
+    /* ---------------- Orders ---------------- */
+    T('lsc-orders', 'sorders', S('The Orders page explained', 'شرح صفحة الطلبات'),
+      S('Find, filter and select orders before you plan a route or create a trip.', 'ابحث عن الطلبات وصفّها وحددها قبل تخطيط المسار أو إنشاء الرحلة.'), [
+      S('Click **Orders** in the top bar.', 'انقر **Orders** في الشريط العلوي.'),
+      S('Set the date range, and filter by **All Cities**, **All Area** or **All Merchants** if you need to. The funnel button filters by **Time Window**.', 'حدد الفترة الزمنية، وصفِّ حسب **All Cities** أو **All Area** أو **All Merchants** عند الحاجة. زر القمع يصفّي حسب **Time Window**.'),
+      S('The tabs split orders by status: **All**, **New**, **Un assigned**, **Assigned**, **In Progress**, **Failed** and **Completed**. In **All**, the **ROUTE PLAN** column shows which plan an order belongs to.', 'تقسّم التبويبات الطلبات حسب الحالة: **All** و**New** و**Un assigned** و**Assigned** و**In Progress** و**Failed** و**Completed**. في **All** يظهر عمود **ROUTE PLAN** الخطة التي ينتمي إليها الطلب.'),
+      S('Type in **Search** to find an order by number, contact or address.', 'اكتب في **Search** للبحث عن طلب برقمه أو جهة الاتصال أو العنوان.'),
+      S('Right-click an order for **Edit**, **Print QR**, **Print** and **Delete**. Tick the order first.', 'انقر بالزر الأيمن على الطلب لـ **Edit** و**Print QR** و**Print** و**Delete**. حدد الطلب أولًا.'),
+      S('The **⋮** at the top right has **Import**, **Export to xls**, **Print QR** and **Print**.', 'زر **⋮** أعلى اليمين فيه **Import** و**Export to xls** و**Print QR** و**Print**.'),
+      S('Tick orders in the **New** tab: a bar appears at the bottom with the number of orders, pickups and deliveries, and the buttons **PLAN ROUTE** and **CREATE TRIP**.', 'حدد طلبات في تبويب **New**: يظهر شريط في الأسفل بعدد الطلبات والاستلامات والتسليمات، وزرا **PLAN ROUTE** و**CREATE TRIP**.'),
+    ], { kw: 'orders list filter search status tabs plan route create trip select orders right click الطلبات تصفية',
+      demo: [
+        D('o-list', [16, 100, 1552, 136], 'The tabs split orders by status.', 'تقسّم التبويبات الطلبات حسب الحالة.', L),
+        D('o-list', [155, 62, 950, 90], 'Date range, city, area and merchant filters.', 'الفترة الزمنية ومرشحات المدينة والمنطقة والتاجر.', L),
+        D('o-filter', [110, 95, 338, 175], 'The funnel button filters by **Time Window**.', 'زر القمع يصفّي حسب **Time Window**.', L),
+        D('o-rclick', [560, 224, 642, 346], 'Right-click a ticked order for **Edit**, **Print QR**, **Print** or **Delete**.', 'انقر بالزر الأيمن على طلب محدد لـ **Edit** أو **Print QR** أو **Print** أو **Delete**.', L),
+        D('o-more', [1378, 88, 1540, 212], '**⋮**: **Import**, **Export to xls**, **Print QR**, **Print**.', '**⋮**: **Import** و**Export to xls** و**Print QR** و**Print**.', L),
+        D('o-all', [348, 178, 560, 404], 'In **All**, **ROUTE PLAN** shows the plan each order is in.', 'في **All** يبيّن **ROUTE PLAN** الخطة التي فيها كل طلب.', L),
+        D('o-selected', [28, 212, 52, 340], 'Tick the orders for one trip.', 'حدد طلبات الرحلة الواحدة.'),
+        D('o-selected', [494, 686, 1074, 720], 'The bar shows the count, then **PLAN ROUTE** or **CREATE TRIP**.', 'يعرض الشريط العدد، ثم **PLAN ROUTE** أو **CREATE TRIP**.', L),
+      ] }),
+
+    T('lsc-order-new', 'sorders', S('Create an order', 'إنشاء طلب'),
+      S('Add one order by hand: number, address, date, time and items.', 'أضف طلبًا يدويًا: الرقم والعنوان والتاريخ والوقت والأصناف.'), [
+      S('In **Orders**, click **New**.', 'في **Orders** انقر **New**.'),
+      S('**Order No** is filled in for you. Type your own or click **GENERATE**. Pick the **Merchant** if you use merchants.', 'يُملأ **Order No** تلقائيًا. اكتب رقمك أو انقر **GENERATE**. اختر **Merchant** إن كنت تستخدم التجار.'),
+      S('Under **Fulfilment Info** choose the **Order Type** (**Delivery** or **Pickup**), type the **Contact**, and type the **Location** and pick the address from the list.', 'في **Fulfilment Info** اختر **Order Type** (**Delivery** أو **Pickup**)، واكتب **Contact**، واكتب **Location** واختر العنوان من القائمة.'),
+      S('Set **Choose date** and **Select time** (required), and the **Time Window** if you use one.', 'حدد **Choose date** و**Select time** (إلزامي)، و**Time Window** إن كنت تستخدمه.'),
+      S('Under **Order Details**, type the **Item** and **Qty** and click **ADD**. An order needs at least one item.', 'في **Order Details** اكتب **Item** و**Qty** وانقر **ADD**. يحتاج الطلب صنفًا واحدًا على الأقل.'),
+      S('Below: package count, weight, **Payment Mode**, **Shipment Type**, **Repeat Order** for regular orders and **Asset Type** if a special vehicle is needed. Click **SUBMIT**.', 'في الأسفل: عدد الطرود والوزن و**Payment Mode** و**Shipment Type** و**Repeat Order** للطلبات المتكررة و**Asset Type** إذا لزمت مركبة خاصة. انقر **SUBMIT**.'),
+    ], { kw: 'new order add order create order item qty submit طلب جديد',
+      note: S('If you see **Please add items**, add at least one item and click **ADD** before **SUBMIT**.', 'إذا ظهرت **Please add items** فأضف صنفًا واحدًا على الأقل وانقر **ADD** قبل **SUBMIT**.'),
+      demo: [
+        D('o-list', [1449, 62, 1506, 88], 'In **Orders**, click **New**.', 'في **Orders** انقر **New**.'),
+        D('o-new1', [38, 170, 392, 201], '**Order No**: type one or click **GENERATE**.', '**Order No**: اكتب رقمًا أو انقر **GENERATE**.', L),
+        D('o-new1', [38, 295, 390, 322], 'Choose the **Order Type**.', 'اختر **Order Type**.', L),
+        D('o-newfilled', [38, 392, 766, 423], 'Type the **Contact** and pick the **Location** from the list.', 'اكتب **Contact** واختر **Location** من القائمة.', L),
+        D('o-newfilled', [790, 447, 1141, 478], 'Set the date and time.', 'حدد التاريخ والوقت.', L),
+        D('o-new1', [38, 572, 1230, 603], 'Add at least one **Item**, then **ADD**.', 'أضف صنفًا **Item** واحدًا على الأقل ثم **ADD**.', L),
+        D('o-new2', [28, 236, 1528, 420], 'Packages, weight, payment and shipment details.', 'الطرود والوزن والدفع وتفاصيل الشحن.', L),
+        D('o-new2', [1452, 721, 1536, 753], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+      ] }),
+
+    T('lsc-order-import', 'sorders', S('Import orders from Excel', 'استيراد الطلبات من Excel'),
+      S('Upload many orders at once with the sample file.', 'ارفع طلبات كثيرة دفعة واحدة بالملف النموذجي.'), [
+      S('In **Orders**, click **⋮** at the top right and choose **Import**. A bar opens above the tabs.', 'في **Orders** انقر **⋮** أعلى اليمين واختر **Import**. يظهر شريط فوق التبويبات.'),
+      S('Click **Sample File** to download the template, and fill one row per order. Keep the column names.', 'انقر **Sample File** لتنزيل القالب، واملأ صفًا لكل طلب، واترك أسماء الأعمدة كما هي.'),
+      S('Click **Browse…**, choose your file, then click **UPLOAD**. The orders appear in the **New** tab.', 'انقر **Browse…** واختر الملف ثم **UPLOAD**. تظهر الطلبات في تبويب **New**.'),
+    ], { kw: 'import orders excel upload sample file bulk orders استيراد الطلبات',
+      demo: [
+        D('o-more', [1386, 92, 1530, 114], 'Click **⋮**, then **Import**.', 'انقر **⋮** ثم **Import**.'),
+        D('o-import', [186, 112, 258, 133], '**Sample File** downloads the template.', '**Sample File** ينزّل القالب.', L),
+        D('o-import', [698, 108, 1072, 137], 'Choose your file with **Browse…**, then **UPLOAD**.', 'اختر الملف عبر **Browse…** ثم **UPLOAD**.'),
+      ] }),
+
+    /* ---------------- Route planning ---------------- */
+    T('lsc-plan-route', 'sroute', S('Plan an optimised route (PLAN ROUTE)', 'تخطيط مسار محسّن (PLAN ROUTE)'),
+      S('Let the route planner put the stops in the best order, then dispatch the trip to a driver.', 'دع مخطط المسارات يرتب التوقفات بأفضل ترتيب، ثم أرسل الرحلة إلى السائق.'), [
+      S('In **Orders → New**, tick the orders for the route and click **PLAN ROUTE**.', 'في **Orders ← New** حدد طلبات المسار وانقر **PLAN ROUTE**.'),
+      S('The route planner opens. At the top: the start (**S**) and end (**E**) locations and the start time, from **Route Setup**. Under **Stops** you see every order, and the map shows them as numbered pins.', 'يفتح مخطط المسارات. في الأعلى: موقع البداية (**S**) والنهاية (**E**) ووقت البدء من **Route Setup**. تحت **Stops** ترى كل الطلبات، وتظهر على الخريطة كدبابيس مرقمة.'),
+      S('Click **Add drivers**, tick one or more drivers and click **CONFIRM**. With several drivers, the planner splits the stops between them.', 'انقر **Add drivers** وحدد سائقًا أو أكثر وانقر **CONFIRM**. مع عدة سائقين يوزّع المخطط التوقفات بينهم.'),
+      S('Need more stops? Use **Search for stops** or **Import** a spreadsheet. The bin icon removes a stop.', 'تحتاج توقفات أخرى؟ استخدم **Search for stops** أو **Import** من جدول. أيقونة السلة تحذف التوقف.'),
+      S('Click **Create Plan**. Wait for **Route Plan Processing** to finish.', 'انقر **Create Plan** وانتظر انتهاء **Route Plan Processing**.'),
+      S('The plan appears on **Route Plans** as **Not Dispatched**, with trips, drivers, stops, distance and time. Tick the trip to see its route on the map.', 'تظهر الخطة في **Route Plans** بحالة **Not Dispatched** مع الرحلات والسائقين والتوقفات والمسافة والوقت. حدد الرحلة لترى مسارها على الخريطة.'),
+      S('Click **View** to check the stops in their new order, each with its arrival time. **Optimized** lists the planned stops, **Rejected** the ones that did not fit.', 'انقر **View** لمراجعة التوقفات بترتيبها الجديد مع وقت الوصول لكل منها. **Optimized** يعرض التوقفات المخططة، و**Rejected** التي لم تتسع.'),
+      S('Click **Create Task** (or **Dispatch** on the trip’s **⋮** menu). The plan turns **Dispatched** and the trip appears on **Dispatch** for the driver.', 'انقر **Create Task** (أو **Dispatch** من قائمة **⋮** للرحلة). تصبح الخطة **Dispatched** وتظهر الرحلة في **Dispatch** للسائق.'),
+    ], { kw: 'plan route route planner optimise optimize optimization best route create plan dispatch add drivers تخطيط المسار تحسين',
+      menu: ['plan route', 'create plan'],
+      note: S('Dispatching sends the trip to the driver’s app straight away. Check the stops and the driver before you click **Create Task**.', 'الإرسال يوصل الرحلة إلى تطبيق السائق فورًا. راجع التوقفات والسائق قبل النقر على **Create Task**.'),
+      demo: [
+        D('o-selected', [28, 212, 52, 340], 'Tick the orders for the route.', 'حدد طلبات المسار.'),
+        D('o-selected', [862, 692, 940, 715], 'Click **PLAN ROUTE**.', 'انقر **PLAN ROUTE**.'),
+        D('rp-plan1', [24, 130, 508, 188], 'Start (**S**) and end (**E**) come from **Route Setup**.', 'تأتي البداية (**S**) والنهاية (**E**) من **Route Setup**.', L),
+        D('rp-plan1', [24, 390, 508, 620], 'Every selected order is a stop.', 'كل طلب محدد هو توقف.', L),
+        D('rp-plan1', [35, 262, 497, 289], 'Click **Add drivers**.', 'انقر **Add drivers**.'),
+        D('rp-drivers', [40, 212, 70, 236], 'Tick the driver.', 'حدد السائق.'),
+        D('rp-drivers', [417, 78, 510, 111], 'Click **CONFIRM**.', 'انقر **CONFIRM**.'),
+        D('rp-plan2', [25, 726, 123, 753], 'Click **Create Plan**.', 'انقر **Create Plan**.'),
+        D('rp-processing', [392, 16, 1176, 178], 'The planner works out the best route.', 'يحسب المخطط أفضل مسار.', L),
+        D('rp-map', [37, 122, 766, 291], 'The plan: trips, drivers, stops, distance and time.', 'الخطة: الرحلات والسائقون والتوقفات والمسافة والوقت.', L),
+        D('rp-map', [790, 122, 1527, 764], 'Tick the trip to see its route.', 'حدد الرحلة لترى مسارها.', L),
+        D('rp-plans', [690, 137, 722, 156], 'Click **View**.', 'انقر **View**.'),
+        D('rp-optimized', [40, 430, 500, 700], 'The stops in their best order, with arrival times.', 'التوقفات بأفضل ترتيب مع أوقات الوصول.', L),
+        D('rp-optimized', [25, 726, 124, 754], 'Click **Create Task** to dispatch.', 'انقر **Create Task** للإرسال.'),
+        D('rp-dispatched', [284, 131, 348, 148], 'The plan is now **Dispatched**.', 'أصبحت الخطة **Dispatched**.', L),
+      ] }),
+
+    T('lsc-create-trip', 'sroute', S('Create a trip without optimisation (CREATE TRIP)', 'إنشاء رحلة بدون تحسين (CREATE TRIP)'),
+      S('Turn the selected orders into one trip straight away, in your own order.', 'حوّل الطلبات المحددة إلى رحلة واحدة فورًا، بترتيبك أنت.'), [
+      S('In **Orders → New**, tick the orders and click **CREATE TRIP**.', 'في **Orders ← New** حدد الطلبات وانقر **CREATE TRIP**.'),
+      S('Type a **Trip Name**.', 'اكتب **Trip Name**.'),
+      S('Check the **Start Location** and **End Location**. Click **+ Create new** to add a new place.', 'تحقق من **Start Location** و**End Location**. انقر **+ Create new** لإضافة مكان جديد.'),
+      S('Set the **Task Create Date** and **Time** the trip starts, and click **SUBMIT**.', 'حدد **Task Create Date** و**Time** بداية الرحلة، وانقر **SUBMIT**.'),
+      S('The trip appears on **Dispatch → Unassigned**. Click **Assign** on its card to give it to a driver.', 'تظهر الرحلة في **Dispatch ← Unassigned**. انقر **Assign** على بطاقتها لإسنادها إلى سائق.'),
+    ], { kw: 'create trip without optimisation direct trip manual trip assign إنشاء رحلة بدون تحسين',
+      menu: ['create trip'],
+      note: S('Use **PLAN ROUTE** when the stop order matters, for example many stops across the city. **CREATE TRIP** keeps the order as it is.', 'استخدم **PLAN ROUTE** عندما يهم ترتيب التوقفات، مثل توقفات كثيرة عبر المدينة. **CREATE TRIP** يُبقي الترتيب كما هو.'),
+      demo: [
+        D('o-selected', [28, 212, 52, 340], 'Tick the orders.', 'حدد الطلبات.'),
+        D('o-selected', [954, 692, 1030, 715], 'Click **CREATE TRIP**.', 'انقر **CREATE TRIP**.'),
+        D('o-createtrip', [408, 90, 1160, 123], 'Type a **Trip Name**.', 'اكتب **Trip Name**.'),
+        D('o-createtrip', [408, 150, 1160, 190], 'Check the start and end locations.', 'تحقق من موقعي البداية والنهاية.', L),
+        D('o-createtrip', [408, 217, 1160, 252], 'Set the date and start time.', 'حدد التاريخ ووقت البدء.', L),
+        D('o-createtrip', [1083, 279, 1163, 311], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+        D('d-unassigned', [62, 155, 284, 250], 'The trip waits in **Unassigned**.', 'تنتظر الرحلة في **Unassigned**.', L),
+        D('d-unassigned', [214, 230, 278, 247], 'Click **Assign** to choose the driver.', 'انقر **Assign** لاختيار السائق.'),
+      ] }),
+
+    T('lsc-route-plans', 'sroute', S('Route Plans page and menus', 'صفحة Route Plans وقوائمها'),
+      S('Open saved plans from MORE → Route Planner, and what each menu item does.', 'افتح الخطط المحفوظة من MORE ← Route Planner، ووظيفة كل بند في القوائم.'), [
+      S('Click **MORE** in the top bar and choose **Route Planner**. **Route Plans** lists the plans for the dates you pick; the map counts **Trips** and **Stops**.', 'انقر **MORE** في الشريط العلوي واختر **Route Planner**. تعرض **Route Plans** الخطط للتواريخ المختارة، وتعدّ الخريطة **Trips** و**Stops**.'),
+      S('**NEW** (or **Create New**) starts an empty plan: add drivers, then stops with **Search for stops** or **Import stops from spreadsheet**.', '**NEW** (أو **Create New**) يبدأ خطة فارغة: أضف السائقين ثم التوقفات عبر **Search for stops** أو **Import stops from spreadsheet**.'),
+      S('Each plan card shows its status (**Not Dispatched** or **Dispatched**), who made it, and its trips, drivers, stops, distance and time.', 'تعرض بطاقة كل خطة حالتها (**Not Dispatched** أو **Dispatched**) ومن أنشأها ورحلاتها وسائقيها وتوقفاتها والمسافة والوقت.'),
+      S('The plan’s **⋮**: **Dispatch** (send all its trips), **Recurring Dispatch** (send it again on chosen days), **Duplicate** (copy the plan), **Print** and **Export to xls**.', '**⋮** الخطة: **Dispatch** (إرسال كل رحلاتها) و**Recurring Dispatch** (إرسالها تلقائيًا في أيام محددة) و**Duplicate** (نسخ الخطة) و**Print** و**Export to xls**.'),
+      S('A trip’s **⋮** in the **ACTION** column: **Dispatch**, **Recurring Dispatch**, **Print** and **Export to xls** for that one trip.', '**⋮** الرحلة في عمود **ACTION**: **Dispatch** و**Recurring Dispatch** و**Print** و**Export to xls** لتلك الرحلة وحدها.'),
+    ], { kw: 'route plans route planner more menu recurring dispatch duplicate plan export print خطط المسارات',
+      menu: ['route planner', 'route plans', 'recurring dispatch'],
+      demo: [
+        D('rp-list', [1366, 67, 1527, 92], '**ROUTE SETUP** and **NEW** are at the top right.', '**ROUTE SETUP** و**NEW** أعلى اليمين.', L),
+        D('rp-list', [417, 67, 630, 91], 'Pick the dates to list.', 'اختر التواريخ.', L),
+        D('rp-plans', [29, 122, 766, 291], 'Each plan with its status and totals.', 'كل خطة بحالتها وإجمالياتها.', L),
+        D('rp-planmenu', [588, 160, 752, 316], 'Plan **⋮**: Dispatch, Recurring Dispatch, Duplicate, Print, Export.', '**⋮** الخطة: Dispatch وRecurring Dispatch وDuplicate وPrint وExport.', L),
+        D('rp-tripmenu', [578, 277, 742, 402], 'Trip **⋮**: the same for one trip.', '**⋮** الرحلة: نفس البنود لرحلة واحدة.', L),
+      ] }),
+
+    T('lsc-route-setup', 'sroute', S('Route Setup: configure the route planner', 'Route Setup: إعداد مخطط المسارات'),
+      S('Default start and end, times, driver limits and road rules the planner uses.', 'البداية والنهاية الافتراضية والأوقات وحدود السائقين وقواعد الطريق التي يستخدمها المخطط.'), [
+      S('Open **MORE → Route Planner** and click **ROUTE SETUP**. (The same settings are in **Setting → Route Setup**, and on a plan via the small **Route Setup** button.)', 'افتح **MORE ← Route Planner** وانقر **ROUTE SETUP**. (الإعدادات نفسها في **Setting ← Route Setup**، وفي الخطة عبر زر **Route Setup** الصغير.)'),
+      S('**Route Configuration**: the **Start Location** and **Start Time**. Choose how the route ends: **End Location** (a fixed place), **Return To Start Location**, or **End Location As Route Last Address** (stop at the last delivery). Optional **End Time**.', '**Route Configuration**: **Start Location** و**Start Time**. اختر كيف ينتهي المسار: **End Location** (مكان ثابت) أو **Return To Start Location** أو **End Location As Route Last Address** (الانتهاء عند آخر تسليم). و**End Time** اختياري.'),
+      S('**Default duration/Service time (In mins)**: how long the driver spends at each stop when an order gives no time.', '**Default duration/Service time (In mins)**: الوقت الذي يقضيه السائق في كل توقف إذا لم يحدد الطلب وقتًا.'),
+      S('**Enable Zone-wise Route Optimization & Driver Allocation**: plan routes per geozone, and give each zone only to the drivers assigned to it.', '**Enable Zone-wise Route Optimization & Driver Allocation**: تخطيط المسارات لكل منطقة جغرافية، وإسناد كل منطقة فقط للسائقين المخصصين لها.'),
+      S('**Driver Configuration**: **Max Distance By Driver (in kms)**, **Max Driving Time By Driver (in mins)**, **Min Jobs Per Driver** and **Max Jobs Per Driver** (0 = no limit).', '**Driver Configuration**: **Max Distance By Driver (in kms)** و**Max Driving Time By Driver (in mins)** و**Min Jobs Per Driver** و**Max Jobs Per Driver** (0 = بلا حد).'),
+      S('**Route Distribution Type**: **Minimize the time taken to complete all the tasks**, **Minimize the distance taken to complete all the tasks**, **Minimize the number of vehicles**, or **Distribute tasks equally to all the selected Drivers**.', '**Route Distribution Type**: **Minimize the time…** (أقل وقت) أو **Minimize the distance…** (أقل مسافة) أو **Minimize the number of vehicles** (أقل عدد مركبات) أو **Distribute tasks equally…** (توزيع متساوٍ على السائقين).'),
+      S('**Road Condition Configuration**: **Side Of The Road** (**Either Side**, **Only Left Side** or **Only Right Side** of the road for stops) and **Consider Traffic** (use historical traffic). Click **SUBMIT** on each tab.', '**Road Condition Configuration**: **Side Of The Road** (التوقف على **Either Side** أو **Only Left Side** أو **Only Right Side**) و**Consider Traffic** (استخدام بيانات الازدحام السابقة). انقر **SUBMIT** في كل تبويب.'),
+    ], { kw: 'route setup route configuration driver configuration road condition start location end location service time max jobs distribution traffic side of road إعداد المسار',
+      menu: ['route setup', 'route configuration', 'driver configuration', 'road condition configuration'],
+      demo: [
+        D('rp-list', [1366, 67, 1458, 92], 'Click **ROUTE SETUP**.', 'انقر **ROUTE SETUP**.'),
+        D('rp-setup1', [204, 180, 1351, 229], 'Start location and start time.', 'موقع البداية ووقت البدء.', L),
+        D('rp-setup1', [204, 250, 622, 268], 'How the route ends.', 'كيف ينتهي المسار.', L),
+        D('rp-setup1', [790, 360, 1351, 426], 'Default service time at each stop.', 'وقت الخدمة الافتراضي في كل توقف.', L),
+        D('rp-setup1', [204, 352, 765, 414], 'Zone-wise optimisation and driver allocation.', 'التحسين والإسناد حسب المنطقة.', L),
+        D('rp-setup2', [204, 180, 1351, 334], 'Driver limits: distance, driving time, min and max jobs.', 'حدود السائق: المسافة ووقت القيادة وأقل وأكثر عدد مهام.', L),
+        D('rp-setup2', [204, 355, 765, 428], '**Route Distribution Type**: time, distance, fewer vehicles or equal share.', '**Route Distribution Type**: الوقت أو المسافة أو أقل مركبات أو توزيع متساوٍ.', L),
+        D('rp-setup3', [204, 150, 1351, 277], 'Side of the road and traffic.', 'جهة الطريق والازدحام.', L),
+        D('rp-setup3', [1273, 328, 1355, 360], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+      ] }),
+
+    /* ---------------- Dispatch ---------------- */
+    T('lsc-monitor', 'sdispatch', S('Monitor a trip on Dispatch', 'مراقبة الرحلة في Dispatch'),
+      S('Follow each trip stop by stop: planned against actual, times and proof of delivery.', 'تابع كل رحلة توقفًا بتوقف: المخطط مقابل الفعلي، والأوقات، وإثبات التسليم.'), [
+      S('Click **Dispatch**. The left column counts trips by status: **All Task**, **Unassigned**, **Assigned**, **In Progress**, **On Hold**, **Failed** and **Completed**.', 'انقر **Dispatch**. يعدّ العمود الأيسر الرحلات حسب الحالة: **All Task** و**Unassigned** و**Assigned** و**In Progress** و**On Hold** و**Failed** و**Completed**.'),
+      S('Each card is one trip: its name, start (**S**) and end (**E**), driver and status. The counter at the top right of the card shows stops done out of total.', 'كل بطاقة رحلة واحدة: اسمها والبداية (**S**) والنهاية (**E**) والسائق والحالة. يعرض العداد أعلى البطاقة التوقفات المنجزة من الإجمالي.'),
+      S('Click a card. **Details** shows **Planned** against **Actual** distance and time, the driver, the number of stops (**Stoppage**) and **Halt Time**; the map draws the route.', 'انقر على البطاقة. يعرض **Details** المسافة والوقت **Planned** مقابل **Actual**، والسائق، وعدد التوقفات (**Stoppage**) و**Halt Time**، وترسم الخريطة المسار.'),
+      S('Below: every stop in order (**Start**, each **Delivery** or **Pickup**, then the end), with contact, time, priority and how far away it is. **View Details** shows items, payment, **OTP**, QR code, signature and attachments; the arrows move to the next stop.', 'في الأسفل: كل توقف بالترتيب (**Start** ثم كل **Delivery** أو **Pickup** ثم النهاية) مع جهة الاتصال والوقت والأولوية والمسافة. **View Details** يعرض الأصناف والدفع و**OTP** ورمز QR والتوقيع والمرفقات، والأسهم تنقلك للتوقف التالي.'),
+      S('A stop’s **⋮** has **Edit** and **Cancel** for that one stop.', '**⋮** التوقف فيه **Edit** و**Cancel** لذلك التوقف وحده.'),
+      S('**Activity** lists what happened on the trip, such as the zones detected for each stop.', '**Activity** يسرد ما جرى في الرحلة، مثل المناطق المكتشفة لكل توقف.'),
+    ], { kw: 'dispatch monitor trip route monitoring planned actual stops waypoint view details proof of delivery otp activity مراقبة الرحلة',
+      demo: [
+        D('d-assigned', [0, 50, 57, 570], 'Trips by status.', 'الرحلات حسب الحالة.', L),
+        D('d-assigned', [62, 155, 284, 376], 'Each card is one trip.', 'كل بطاقة رحلة واحدة.', L),
+        D('d-trip', [62, 155, 284, 264], 'Click a trip.', 'انقر على رحلة.'),
+        D('d-trip', [296, 125, 512, 245], 'Planned against actual, driver and stops.', 'المخطط مقابل الفعلي والسائق والتوقفات.', L),
+        D('d-trip', [300, 380, 505, 520], 'Each stop with time, priority and distance.', 'كل توقف بوقته وأولويته ومسافته.', L),
+        D('d-trip', [515, 50, 1530, 764], 'The route on the map.', 'المسار على الخريطة.', L),
+        D('d-trip', [318, 496, 420, 515], 'Click **View Details**.', 'انقر **View Details**.'),
+        D('d-waypoint', [296, 418, 505, 600], 'Proof of delivery: **OTP**, QR, signature, attachments.', 'إثبات التسليم: **OTP** وQR والتوقيع والمرفقات.', L),
+        D('d-stopmenu', [362, 402, 490, 458], 'A stop’s **⋮**: **Edit** or **Cancel**.', '**⋮** التوقف: **Edit** أو **Cancel**.', L),
+        D('d-activity', [296, 128, 505, 330], '**Activity**: what happened on the trip.', '**Activity**: ما جرى في الرحلة.', L),
+      ] }),
+
+    T('lsc-trip-menu', 'sdispatch', S('Trip card menu (⋮) explained', 'شرح قائمة بطاقة الرحلة (⋮)'),
+      S('Edit, Re-Assign, change the status, sync, print and more for a whole trip.', 'التعديل وإعادة الإسناد وتغيير الحالة والمزامنة والطباعة وغيرها للرحلة كاملة.'), [
+      S('On **Dispatch**, click **⋮** on a trip card.', 'في **Dispatch** انقر **⋮** على بطاقة الرحلة.'),
+      S('**Edit**: change the trip, its stops or driver. **Re-Assign**: give it to another driver.', '**Edit**: تعديل الرحلة أو توقفاتها أو سائقها. **Re-Assign**: إسنادها لسائق آخر.'),
+      S('**Delete**: remove the trip completely. This cannot be undone.', '**Delete**: حذف الرحلة نهائيًا، ولا يمكن التراجع.'),
+      S('**Mark As Running**, **Mark As On Hold**, **Mark As Completed**, **Mark As Cancel**: change the trip’s status by hand, for example when the driver’s phone is offline.', '**Mark As Running** و**Mark As On Hold** و**Mark As Completed** و**Mark As Cancel**: تغيير حالة الرحلة يدويًا، مثلًا عندما يكون هاتف السائق غير متصل.'),
+      S('**Sync**: send the latest details to the driver app again. **Print** and **Print QR Code**: print the trip sheet and QR labels.', '**Sync**: إعادة إرسال آخر التفاصيل إلى تطبيق السائق. **Print** و**Print QR Code**: طباعة ورقة الرحلة وملصقات QR.'),
+      S('**Detect Territory**: find the zones of every stop. **Re Create Task**: make a copy of the trip. **Export to xls**: download it to Excel.', '**Detect Territory**: معرفة مناطق كل التوقفات. **Re Create Task**: إنشاء نسخة من الرحلة. **Export to xls**: تنزيلها إلى Excel.'),
+      S('The **⋮** next to the list title has **Export All**, **Print QR** and **Bulk Assign** (give many trips to drivers at once).', '**⋮** بجانب عنوان القائمة فيه **Export All** و**Print QR** و**Bulk Assign** (إسناد رحلات كثيرة دفعة واحدة).'),
+    ], { kw: 'trip menu re-assign reassign mark as running on hold completed cancel sync print qr detect territory re create task export bulk assign قائمة الرحلة',
+      note: S('Use **Mark As Cancel** instead of **Delete** when you need to keep the history.', 'استخدم **Mark As Cancel** بدل **Delete** إذا أردت الاحتفاظ بالسجل.'),
+      demo: [
+        D('d-tripmenu', [140, 184, 277, 586], 'Click **⋮** on a trip card.', 'انقر **⋮** على بطاقة الرحلة.', L),
+        D('d-tripmenu', [150, 188, 270, 240], '**Edit** or **Re-Assign**.', '**Edit** أو **Re-Assign**.', L),
+        D('d-tripmenu', [150, 284, 270, 400], 'Change the status by hand.', 'غيّر الحالة يدويًا.', L),
+        D('d-tripmenu', [150, 404, 270, 584], 'Sync, print, territory, copy, export.', 'المزامنة والطباعة والمنطقة والنسخ والتصدير.', L),
+        D('d-listmenu', [150, 80, 278, 180], 'List **⋮**: **Export All**, **Print QR**, **Bulk Assign**.', '**⋮** القائمة: **Export All** و**Print QR** و**Bulk Assign**.', L),
+      ] }),
+
+    T('lsc-create-task', 'sdispatch', S('Create a trip by hand (start, waypoints, end)', 'إنشاء رحلة يدويًا (بداية، نقاط توقف، نهاية)'),
+      S('Build a trip on Dispatch with the red +: start point, pickups and deliveries, end point.', 'أنشئ رحلة في Dispatch عبر + الأحمر: نقطة بداية واستلامات وتسليمات ونقطة نهاية.'), [
+      S('On **Dispatch**, click the red **+** at the bottom of the list and choose **Create Task**.', 'في **Dispatch** انقر **+** الأحمر أسفل القائمة واختر **Create Task**.'),
+      S('Under **Task Detail**, type the **Trip Name** and set the **Schedule Date**. Optionally pick the **Team**, **Driver**, **Asset Type** and a **Note**.', 'في **Task Detail** اكتب **Trip Name** وحدد **Schedule Date**. واختر عند الحاجة **Team** و**Driver** و**Asset Type** و**Note**.'),
+      S('Under **Route Details**, start with **Stop Type** = **Start Point**: pick the **Address** (a saved POI, or **+Create new**) and **Date And Time**, then click **ADD**.', 'في **Route Details** ابدأ بـ **Stop Type** = **Start Point**: اختر **Address** (مكانًا محفوظًا أو **+Create new**) و**Date And Time** ثم انقر **ADD**.'),
+      S('Add each waypoint: **Stop Type** **Delivery** or **Pickup**, **Contact**, **Contact No**, **Order ID**, item and **Qty**, **Payment Method** and **Address**, then **ADD**. **MORE** shows shipping charges, shipment type, priority, packages and weight.', 'أضف كل نقطة توقف: **Stop Type** **Delivery** أو **Pickup**، و**Contact** و**Contact No** و**Order ID** والصنف و**Qty** و**Payment Method** و**Address**، ثم **ADD**. يعرض **MORE** رسوم الشحن ونوع الشحنة والأولوية والطرود والوزن.'),
+      S('Finish with **Stop Type** = **End Point** and **ADD**.', 'اختم بـ **Stop Type** = **End Point** ثم **ADD**.'),
+      S('The **WAYPOINTS** table lists every stop with its time; drag the handle to change the order, or click **OPTIMIZE** to let Fleetroot order them. The map shows the route, distance and duration.', 'يعرض جدول **WAYPOINTS** كل توقف بوقته؛ اسحب المقبض لتغيير الترتيب أو انقر **OPTIMIZE** ليرتبها Fleetroot. تعرض الخريطة المسار والمسافة والمدة.'),
+      S('Click **SUBMIT**. With a driver chosen the trip goes to **Assigned**, otherwise to **Unassigned**.', 'انقر **SUBMIT**. إذا اخترت سائقًا تذهب الرحلة إلى **Assigned**، وإلا إلى **Unassigned**.'),
+    ], { kw: 'create task create trip manual via points waypoints start point end point pickup delivery optimize add stops إنشاء مهمة نقاط توقف',
+      demo: [
+        D('d-plus', [250, 705, 280, 735], 'Click the red **+**.', 'انقر **+** الأحمر.'),
+        D('d-plus', [168, 650, 274, 672], 'Choose **Create Task**.', 'اختر **Create Task**.'),
+        D('t-new', [25, 115, 258, 141], 'Type the **Trip Name**.', 'اكتب **Trip Name**.'),
+        D('t-new', [539, 115, 1285, 141], 'Optional: team, driver, asset type.', 'اختياري: الفريق والسائق ونوع المركبة.', L),
+        D('t-new', [25, 236, 258, 262], 'First stop: **Start Point**.', 'أول توقف: **Start Point**.', L),
+        D('t-new', [1053, 236, 1285, 262], 'Pick the **Address**.', 'اختر **Address**.'),
+        D('t-new', [1053, 284, 1117, 320], 'Click **ADD**.', 'انقر **ADD**.'),
+        D('t-pickup', [25, 160, 515, 249], 'Next stop: **Pickup** or **Delivery**, contact and order ID.', 'التوقف التالي: **Pickup** أو **Delivery** وجهة الاتصال ورقم الطلب.', L),
+        D('t-pickup', [1053, 160, 1285, 186], 'Its address.', 'عنوانه.', L),
+        D('t-pickup', [1053, 208, 1117, 243], '**ADD** it.', 'انقر **ADD**.'),
+        D('t-more', [25, 336, 1543, 514], '**MORE**: charges, shipment, priority, packages, weight.', '**MORE**: الرسوم والشحنة والأولوية والطرود والوزن.', L),
+        D('t-filled', [35, 378, 777, 546], 'Start, waypoints and end point. Drag to reorder.', 'البداية ونقاط التوقف والنهاية. اسحب لإعادة الترتيب.', L),
+        D('t-filled', [688, 345, 754, 366], '**OPTIMIZE** puts the stops in the best order.', '**OPTIMIZE** يرتب التوقفات بأفضل ترتيب.', L),
+        D('t-filled', [796, 115, 1028, 141], 'Choose the **Driver**.', 'اختر **Driver**.'),
+        D('t-filled', [1466, 722, 1547, 754], 'Click **SUBMIT**.', 'انقر **SUBMIT**.'),
+      ] }),
+
+    T('lsc-bulk-import', 'sdispatch', S('Bulk import trips from Excel', 'استيراد الرحلات دفعة واحدة من Excel'),
+      S('Upload many trips with their stops from the sample file.', 'ارفع رحلات كثيرة بتوقفاتها من الملف النموذجي.'), [
+      S('On **Dispatch**, click the red **+** and choose **Bulk Import**. The **Task Import** window opens.', 'في **Dispatch** انقر **+** الأحمر واختر **Bulk Import**. تفتح نافذة **Task Import**.'),
+      S('Click **Sample File** to download the template. Fill the rows for each trip and its stops; keep the column names.', 'انقر **Sample File** لتنزيل القالب. املأ صفوف كل رحلة وتوقفاتها، واترك أسماء الأعمدة.'),
+      S('Click **Browse…**, choose the file, then **UPLOAD**. The trips appear on **Dispatch**.', 'انقر **Browse…** واختر الملف ثم **UPLOAD**. تظهر الرحلات في **Dispatch**.'),
+    ], { kw: 'bulk import trips tasks excel upload sample file استيراد الرحلات',
+      note: S('If a row is rejected, check the date format and that every address has a location.', 'إذا رُفض صف، تحقق من تنسيق التاريخ ومن أن لكل عنوان موقعًا.'),
+      demo: [
+        D('d-plus', [250, 705, 280, 735], 'Click the red **+**.', 'انقر **+** الأحمر.'),
+        D('d-plus', [168, 680, 274, 702], 'Choose **Bulk Import**.', 'اختر **Bulk Import**.'),
+        D('d-import', [348, 102, 420, 120], '**Sample File** downloads the template.', '**Sample File** ينزّل القالب.', L),
+        D('d-import', [648, 93, 1022, 129], 'Choose the file, then **UPLOAD**.', 'اختر الملف ثم **UPLOAD**.'),
+      ] }),
+
+    T('lsc-drivers-panel', 'sdispatch', S('Drivers panel on Dispatch', 'لوحة السائقين في Dispatch'),
+      S('See which drivers are on or off duty while you plan.', 'اعرف السائقين المناوبين وغير المناوبين أثناء التخطيط.'), [
+      S('On **Dispatch**, click the blue arrow at the top right.', 'في **Dispatch** انقر السهم الأزرق أعلى اليمين.'),
+      S('Choose **Individual** or **Team**, then **All**, **On Duty** or **Off Duty**. Use the magnifier to search and the red **+** to add a driver.', 'اختر **Individual** أو **Team** ثم **All** أو **On Duty** أو **Off Duty**. استخدم المكبّر للبحث و**+** الأحمر لإضافة سائق.'),
+      S('Drivers go **On Duty** from the rider app. Only on-duty drivers receive automatic assignments.', 'يصبح السائق **On Duty** من تطبيق السائق، والمناوبون فقط يتلقون الإسناد التلقائي.'),
+    ], { kw: 'drivers panel on duty off duty riders team dispatch السائقون مناوب',
+      demo: [D('d-drivers', [1340, 50, 1568, 160], '**Individual** / **Team**, then **All**, **On Duty** or **Off Duty**.', '**Individual** / **Team** ثم **All** أو **On Duty** أو **Off Duty**.', L)] }),
+
+    /* ---------------- Settings ---------------- */
+    T('lsc-settings', 'ssettings', S('What is extra in Setting for Scheduled', 'ما الإضافي في الإعدادات للمجدول'),
+      S('The Setting page of a Scheduled account: the sections and links not covered under On-demand.', 'صفحة الإعدادات في حساب المجدول: الأقسام والروابط غير المشروحة في التوصيل عند الطلب.'), [
+      S('Click the gear icon to open **Setting**.', 'انقر أيقونة الترس لفتح **Setting**.'),
+      S('**Admin Setup** adds fleet items: **Vehicle**, **Vehicle Model**, **Alert Settings**, **Usage Analytics** and **Employee** (see the next guides). **Vehicle** and **Vehicle Model** work as in the Fleet Management guides.', 'يضيف **Admin Setup** بنود الأسطول: **Vehicle** و**Vehicle Model** و**Alert Settings** و**Usage Analytics** و**Employee** (انظر الأدلة التالية). يعمل **Vehicle** و**Vehicle Model** كما في أدلة إدارة الأسطول.'),
+      S('**Order Setup** adds **Route Configuration**: the default start and end location and times used when you create trips from orders.', 'يضيف **Order Setup** رابط **Route Configuration**: موقع ووقت البداية والنهاية الافتراضيان عند إنشاء الرحلات من الطلبات.'),
+      S('**Route Setup**: **Route Configuration**, **Driver Configuration** and **Road Condition Configuration** for the route planner (see **Route Setup: configure the route planner**).', '**Route Setup**: **Route Configuration** و**Driver Configuration** و**Road Condition Configuration** لمخطط المسارات (انظر **Route Setup: إعداد مخطط المسارات**).'),
+      S('**IoT Device Thresholds**: the GPS device limits for **Over Speed**, **Seat Belt**, **Idling**, **Stoppage**, **Trips**, **Delayed Data**, **Driver Identification**, **Fuel**, **Map Configuration**, **ROI Fuel Cost** and **ROI Idling Consumption**.', '**IoT Device Thresholds**: حدود جهاز GPS لـ **Over Speed** و**Seat Belt** و**Idling** و**Stoppage** و**Trips** و**Delayed Data** و**Driver Identification** و**Fuel** و**Map Configuration** و**ROI Fuel Cost** و**ROI Idling Consumption**.'),
+      S('**Service & Maintenance**: **Service Type**, **Renewal Type** and **Misc. Expense Type** for vehicle service records.', '**Service & Maintenance**: **Service Type** و**Renewal Type** و**Misc. Expense Type** لسجلات صيانة المركبات.'),
+      S('Everything else (Dispatch Setup, Customer Delivery Setup, Rider App, the rest of Order Setup, Integrations) is the same as On-demand: see **On-demand → Setting, page by page**.', 'كل ما عدا ذلك (Dispatch Setup وCustomer Delivery Setup وRider App وبقية Order Setup وIntegrations) مثل التوصيل عند الطلب: انظر **On-demand ← Setting, page by page**.'),
+    ], { kw: 'setting settings scheduled iot device thresholds service maintenance order setup route configuration الإعدادات',
+      demo: [
+        D('s-top', [652, 100, 1300, 355], '**Admin Setup**: vehicles, alerts, usage, employees.', '**Admin Setup**: المركبات والتنبيهات والاستخدام والموظفون.', L),
+        D('s-mid', [652, 598, 778, 618], 'Order Setup → **Route Configuration**.', 'Order Setup ← **Route Configuration**.', L),
+        D('s-orderroute', [156, 16, 1411, 432], 'Default start, end and times for trips.', 'البداية والنهاية والأوقات الافتراضية للرحلات.', L),
+        D('s-bottom', [12, 90, 1556, 228], '**Route Setup** for the route planner.', '**Route Setup** لمخطط المسارات.', L),
+        D('s-bottom', [12, 237, 1556, 445], '**IoT Device Thresholds** for the GPS devices.', '**IoT Device Thresholds** لأجهزة GPS.', L),
+        D('s-bottom', [12, 618, 1556, 755], '**Service & Maintenance** types.', 'أنواع **Service & Maintenance**.', L),
+      ] }),
+
+    T('lsc-set-employee', 'ssettings', S('Employee, Usage Analytics and Alert Settings', 'Employee وUsage Analytics وAlert Settings'),
+      S('Three Admin Setup pages found on Scheduled accounts.', 'ثلاث صفحات في Admin Setup في حسابات المجدول.'), [
+      S('**Employee**: staff records (not drivers) with **RFID** or **iButton** card numbers, code, contact, division, work location, profession, payroll type, daily working hours and business hours. It also shows each person’s last check-in and check-out. Click **New** to add one; right-click a row to edit.', '**Employee**: سجلات الموظفين (غير السائقين) مع أرقام بطاقات **RFID** أو **iButton** والرمز وجهة الاتصال والقسم وموقع العمل والمهنة ونوع الراتب وساعات العمل اليومية وساعات العمل. ويعرض آخر تسجيل دخول وخروج لكل شخص. انقر **New** للإضافة، وانقر بالزر الأيمن على الصف للتعديل.'),
+      S('**Usage Analytics**: how many **Email** and **SMS** messages your plan allows (**Limit**), how many are left (**Balance**) and how many were **Used**.', '**Usage Analytics**: عدد رسائل **Email** و**SMS** المسموحة في باقتك (**Limit**) والمتبقية (**Balance**) والمستخدمة (**Used**).'),
+      S('**Alert Settings**: one row per vehicle and one column per alert (**Continuous Driving**, **Daily Driving Limit**, **Delayed Data**, **Idling**, **Ignition**, **Over Speed**, **Overstay**, **Temperature**, **POI Fence**, **Rash Driving**, **Door** and more). A tick means the alert is on for that vehicle.', '**Alert Settings**: صف لكل مركبة وعمود لكل تنبيه (**Continuous Driving** و**Daily Driving Limit** و**Delayed Data** و**Idling** و**Ignition** و**Over Speed** و**Overstay** و**Temperature** و**POI Fence** و**Rash Driving** و**Door** وغيرها). العلامة تعني أن التنبيه مفعّل لتلك المركبة.'),
+    ], { kw: 'employee rfid ibutton usage analytics email sms limit balance alert settings الموظفون التنبيهات',
+      menu: ['employee', 'usage analytics', 'alert settings'],
+      demo: [
+        D('s-top', [1170, 330, 1240, 350], 'Click **Employee**.', 'انقر **Employee**.'),
+        D('s-employee', [20, 157, 1548, 185], 'Staff with RFID/iButton, work hours and check-ins.', 'الموظفون مع RFID/iButton وساعات العمل وتسجيلات الحضور.', L),
+        D('s-top', [1170, 267, 1270, 287], '**Usage Analytics**.', '**Usage Analytics**.'),
+        D('s-usage', [183, 70, 1351, 443], 'Email and SMS limit, balance and used.', 'حد الرسائل والرصيد والمستخدم للبريد وSMS.', L),
+        D('s-top', [1170, 140, 1260, 160], '**Alert Settings**.', '**Alert Settings**.'),
+        D('s-alerts', [198, 160, 1548, 293], 'Ticks show which alerts are on for each vehicle.', 'العلامات تبيّن التنبيهات المفعّلة لكل مركبة.', L),
+      ] }),
+
+    /* ---------------- Add-Ons ---------------- */
+    T('lsc-addons', 'saddon', S('The Add-Ons page', 'صفحة الإضافات Add-Ons'),
+      S('Where to switch extra features on, what the price labels mean, and how to configure them.', 'أين تفعّل الميزات الإضافية، ومعنى علامات السعر، وكيف تُعدّها.'), [
+      S('Click **MORE** in the top bar and choose **Add-On**. (**MORE** also has **Customer Feedback**, **Route Planner** and **Service**.)', 'انقر **MORE** في الشريط العلوي واختر **Add-On**. (فيه أيضًا **Customer Feedback** و**Route Planner** و**Service**.)'),
+      S('**All Apps** shows everything; **Activated** shows only what you use. The number shows how many are listed. Search by name, or filter **All**, **Free**, **Paid** or **On Requested**.', '**All Apps** يعرض الكل، و**Activated** يعرض المفعّل فقط، والرقم يبيّن العدد. ابحث بالاسم أو صفِّ **All** أو **Free** أو **Paid** أو **On Requested**.'),
+      S('Tabs: **Channel** (email, SMS and WhatsApp senders), **Dispatch** (delivery features), **E-Commerce** (online stores), **Utility** (links, broadcast, route planner, white label) and **All**.', 'التبويبات: **Channel** (مزودو البريد وSMS وواتساب) و**Dispatch** (ميزات التوصيل) و**E-Commerce** (المتاجر) و**Utility** (الروابط والبث ومخطط المسارات والعلامة الخاصة) و**All**.'),
+      S('Price labels: **FREE**, a monthly price such as **$ 20/Per Month**, **One Time**, or **Custom**. The switch turns an add-on on or off; **Activated On** shows the date.', 'علامات السعر: **FREE** أو سعر شهري مثل **$ 20/Per Month** أو **One Time** أو **Custom**. المفتاح يفعّل الإضافة أو يوقفها، و**Activated On** يبيّن التاريخ.'),
+      S('**CONFIGURE** opens the add-on’s settings. **CONTACT SUPPORT** and **ON REQUEST** mean Fleetroot switches it on for you: contact support.', '**CONFIGURE** يفتح إعدادات الإضافة. **CONTACT SUPPORT** و**ON REQUEST** يعنيان أن Fleetroot يفعّلها لك: تواصل مع الدعم.'),
+    ], { kw: 'add-on addon add ons integrations more menu activated free paid configure contact support on request الإضافات',
+      menu: ['add-on', 'addons'],
+      note: S('Paid add-ons are billed to your subscription. Check with Fleetroot support before you switch one on.', 'الإضافات المدفوعة تُحتسب في اشتراكك. راجع دعم Fleetroot قبل تفعيل أي منها.'),
+      demo: [
+        D('as-channel', [130, 66, 290, 90], '**All Apps** or **Activated**, and the count.', '**All Apps** أو **Activated** والعدد.', L),
+        D('as-channel', [36, 112, 385, 142], 'Channel, Dispatch, E-Commerce, Utility, All.', 'Channel وDispatch وE-Commerce وUtility وAll.', L),
+        D('as-channel', [1138, 64, 1556, 92], 'Search, or filter by price type.', 'ابحث أو صفِّ حسب نوع السعر.', L),
+        D('as-dispatch1', [37, 163, 523, 279], 'Name, price label and the on/off switch.', 'الاسم وعلامة السعر ومفتاح التشغيل.', L),
+        D('as-dispatch1', [51, 243, 143, 269], '**CONFIGURE** opens its settings.', '**CONFIGURE** يفتح إعداداتها.', L),
+        D('as-dispatch1', [876, 242, 1008, 270], '**CONTACT SUPPORT**: Fleetroot switches it on.', '**CONTACT SUPPORT**: يفعّلها Fleetroot.', L),
+      ] }),
+
+    T('lsc-addons-channel', 'saddon', S('Channel add-ons: email, SMS and WhatsApp', 'إضافات Channel: البريد وSMS وواتساب'),
+      S('Which provider sends your customer emails and SMS messages.', 'أي مزود يرسل رسائل البريد وSMS لعملائك.'), [
+      S('**SMTP**: send emails through your own mail server, so customers get them from your address.', '**SMTP**: إرسال البريد عبر خادم بريدك، فتصل الرسائل للعملاء من عنوانك.'),
+      S('**Sms country**, **Twilio** (email): send emails through SMS Country or Twilio.', '**Sms country** و**Twilio** (للبريد): إرسال البريد عبر SMS Country أو Twilio.'),
+      S('SMS providers: **Bulk Sms**, **Twilio**, **Sms Country**, **Nexmo**, **SMSGlobal**, **SMS Broadnet** and **SMS Synapse**. Switch on the one you have an account with and enter its details.', 'مزودو SMS: **Bulk Sms** و**Twilio** و**Sms Country** و**Nexmo** و**SMSGlobal** و**SMS Broadnet** و**SMS Synapse**. فعّل المزود الذي لديك حساب معه وأدخل بياناته.'),
+      S('**WhatsApp app** (**Custom**, **ON REQUEST**): send delivery updates on WhatsApp. Contact support to set it up.', '**WhatsApp app** (**Custom** و**ON REQUEST**): إرسال تحديثات التوصيل عبر واتساب. تواصل مع الدعم لإعداده.'),
+      S('These are all **FREE** add-ons; you pay the provider for the messages you send.', 'كلها إضافات **FREE**، وتدفع للمزود ثمن الرسائل التي ترسلها.'),
+    ], { kw: 'smtp email sms twilio nexmo smsglobal broadnet synapse bulk sms sms country whatsapp channel add-on رسائل',
+      demo: [
+        D('as-channel', [37, 163, 527, 278], '**SMTP**: email from your own server.', '**SMTP**: البريد من خادمك.', L),
+        D('as-channel', [539, 163, 1531, 278], 'Email through SMS Country or Twilio.', 'البريد عبر SMS Country أو Twilio.', L),
+        D('as-channel', [37, 292, 1531, 535], 'SMS providers.', 'مزودو SMS.', L),
+        D('as-channel', [539, 549, 1029, 664], '**WhatsApp app**: on request.', '**WhatsApp app**: عند الطلب.', L),
+      ] }),
+
+    T('lsc-addons-dispatch', 'saddon', S('Dispatch add-ons, one by one', 'إضافات Dispatch بندًا بندًا'),
+      S('Every delivery feature on the Dispatch tab, what it does and what you can configure.', 'كل ميزة توصيل في تبويب Dispatch، ووظيفتها وما يمكن إعداده.'), [
+      S('**Duplicate tasks** (FREE): find and manage duplicate tasks. **Recurring Task**: repeat tasks on a schedule.', '**Duplicate tasks** (مجانية): اكتشاف المهام المكررة وإدارتها. **Recurring Task**: تكرار المهام حسب جدول.'),
+      S('**Secure pick up location**: hide the exact pickup location in the customer’s tracking link.', '**Secure pick up location**: إخفاء موقع الاستلام الدقيق في رابط التتبع للعميل.'),
+      S('**QR Code and Shipping Label Management**: QR scanning in the rider app and printing labels. **CONFIGURE** chooses the **Shipping label format type** and which fields appear (company, delivery to, address, contact, dates, order no, amount, QR code), with a live preview.', '**QR Code and Shipping Label Management**: مسح QR في تطبيق السائق وطباعة الملصقات. يحدد **CONFIGURE** نوع تنسيق الملصق والحقول الظاهرة (الشركة، المستلم، العنوان، الهاتف، التواريخ، رقم الطلب، المبلغ، رمز QR) مع معاينة مباشرة.'),
+      S('**Partial pick up and deliveries**: **CONFIGURE** switches on **Enable Partial Pickup** and **Enable Partial Deliveries**, so riders can pick up or deliver only part of the items.', '**Partial pick up and deliveries**: يفعّل **CONFIGURE** خياري **Enable Partial Pickup** و**Enable Partial Deliveries** ليستلم السائق أو يسلّم جزءًا من الأصناف.'),
+      S('**Order Return**: partial or full returns. **Enable Rider to Add/Edit Item** (FREE): riders add or change items in the app. **Delivery Instruction** (FREE): guidelines for drivers on each delivery.', '**Order Return**: الإرجاع الجزئي أو الكامل. **Enable Rider to Add/Edit Item** (مجانية): يضيف السائق الأصناف أو يعدّلها في التطبيق. **Delivery Instruction** (مجانية): تعليمات للسائق في كل تسليم.'),
+      S('**Driver wallet**: rider earnings and cash collected.', '**Driver wallet**: أرباح السائقين والنقد المحصّل.'),
+      S('Proof of delivery: **POD Extras** (**CONFIGURE** sets how many photos, more than 2), **POD Image Compression** (FREE; a slider sets how much photos are compressed: more compression, lower quality), **POD-OTP** (customer gives a one-time code), **POD - PDF Attachment** (accept PDFs) and **POD - By Item** (proof for each item).', 'إثبات التسليم: **POD Extras** (يحدد **CONFIGURE** عدد الصور لأكثر من 2)، و**POD Image Compression** (مجانية؛ شريط يحدد نسبة ضغط الصور: ضغط أكثر = جودة أقل)، و**POD-OTP** (رمز لمرة واحدة من العميل)، و**POD - PDF Attachment** (قبول ملفات PDF)، و**POD - By Item** (إثبات لكل صنف).'),
+      S('**Customer master** (**CONFIGURE** opens **Customers**), **Hub management** (pickups through hubs), **Customer Feedback Capture and Escalation** (low ratings are escalated) and **Merchants** (create and manage merchants).', '**Customer master** (يفتح **CONFIGURE** صفحة **Customers**)، و**Hub management** (الاستلام عبر المراكز)، و**Customer Feedback Capture and Escalation** (تصعيد التقييمات المنخفضة)، و**Merchants** (إنشاء التجار وإدارتهم).'),
+    ], { kw: 'duplicate tasks recurring task secure pickup qr shipping label partial pickup partial delivery order return driver wallet delivery instruction pod extras compression otp pdf by item customer master hub merchants إضافات التوصيل',
+      demo: [
+        D('as-dispatch1', [37, 163, 1518, 280], 'Duplicate tasks, secure pickup, recurring task.', 'المهام المكررة والاستلام الآمن والمهام المتكررة.', L),
+        D('ao-qr', [327, 90, 766, 124], 'Shipping label: choose the format…', 'ملصق الشحن: اختر التنسيق…', L),
+        D('ao-qr', [327, 176, 1224, 229], '…tick the fields to print…', '…حدد الحقول المطبوعة…', L),
+        D('ao-qr', [327, 240, 1228, 476], '…and check the preview.', '…وراجع المعاينة.', L),
+        D('ao-partial', [340, 72, 1216, 137], 'Partial pickup and partial delivery.', 'الاستلام الجزئي والتسليم الجزئي.', L),
+        D('as-dispatch2', [37, 194, 1518, 326], 'Rider edits items, driver wallet, delivery instruction.', 'تعديل الأصناف والمحفظة وتعليمات التسليم.', L),
+        D('ao-podextra', [483, 90, 1073, 124], '**POD Extras**: how many photos.', '**POD Extras**: عدد الصور.', L),
+        D('ao-podcomp', [495, 78, 1060, 132], '**POD Image Compression**: drag to set.', '**POD Image Compression**: اسحب للتحديد.', L),
+        D('as-dispatch2', [37, 339, 1518, 600], 'OTP, PDF and per-item proof; customer master.', 'إثبات OTP وPDF ولكل صنف؛ سجل العملاء.', L),
+        D('as-dispatch2', [37, 612, 1518, 740], 'Hubs, feedback escalation, merchants.', 'المراكز وتصعيد التقييمات والتجار.', L),
+      ] }),
+
+    T('lsc-addons-ecom', 'saddon', S('E-Commerce and Utility add-ons', 'إضافات E-Commerce وUtility'),
+      S('Bring orders in from your online store, and the utility extras.', 'جلب الطلبات من متجرك الإلكتروني، والإضافات المساعدة.'), [
+      S('**E-Commerce** syncs orders from your store into Fleetroot automatically: **Shopify** (FREE, switch on), **Fleetroot OMS** (FREE), **Woo Commerce** and **Big Commerce** (FREE, on request), **Magento** and **Grubtech** (one-time fee, on request).', '**E-Commerce** يزامن طلبات متجرك مع Fleetroot تلقائيًا: **Shopify** (مجانية، فعّلها)، و**Fleetroot OMS** (مجانية)، و**Woo Commerce** و**Big Commerce** (مجانية، عند الطلب)، و**Magento** و**Grubtech** (رسوم لمرة واحدة، عند الطلب).'),
+      S('**Utility → Bitly** and **Fleetroot** (FREE): shorten the links in customer messages, such as tracking links.', '**Utility ← Bitly** و**Fleetroot** (مجانية): تقصير الروابط في رسائل العملاء مثل روابط التتبع.'),
+      S('**Broadcast**: send one message to all drivers.', '**Broadcast**: إرسال رسالة واحدة لكل السائقين.'),
+      S('**Route Planner**: plans efficient routes (the PLAN ROUTE feature). **CONFIGURE** shows your **Package Type**: **20 Points 1 Driver**, **200 Points Multiple Driver**, **500 Points Multiple Driver** or **2000 Points Multiple Driver**, the most stops and drivers one plan can have.', '**Route Planner**: تخطيط مسارات فعّالة (ميزة PLAN ROUTE). يعرض **CONFIGURE** **Package Type**: **20 Points 1 Driver** أو **200 Points Multiple Driver** أو **500 Points Multiple Driver** أو **2000 Points Multiple Driver**، وهو أقصى عدد توقفات وسائقين في الخطة.'),
+      S('**White Label App** (**Custom**): the rider app with your own brand. Contact support.', '**White Label App** (**Custom**): تطبيق السائق بعلامتك التجارية. تواصل مع الدعم.'),
+      S('Sensor add-ons in **All** (temperature, humidity, fuel level, battery voltage, engine temperature, horometer, door, refuel, seat belt, aircon) show those GPS sensor readings when your devices have them.', 'إضافات الحساسات في **All** (الحرارة والرطوبة ومستوى الوقود وجهد البطارية وحرارة المحرك وعداد الساعات والباب والتزود بالوقود وحزام الأمان والمكيف) تعرض قراءات حساسات GPS إذا كانت أجهزتك مزودة بها.'),
+    ], { kw: 'shopify woocommerce bigcommerce magento grubtech fleetroot oms bitly short link broadcast route planner package white label sensors temperature متجر',
+      demo: [
+        D('as-ecom', [37, 163, 1531, 410], 'Online stores that sync orders.', 'المتاجر التي تزامن الطلبات.', L),
+        D('as-utility', [37, 163, 1029, 279], 'Short links with Bitly or Fleetroot.', 'روابط قصيرة عبر Bitly أو Fleetroot.', L),
+        D('as-utility', [1041, 163, 1531, 279], '**Broadcast** to all drivers.', '**Broadcast** لكل السائقين.', L),
+        D('as-utility', [37, 292, 527, 407], '**Route Planner** add-on.', 'إضافة **Route Planner**.', L),
+        D('ao-routeplanner', [565, 90, 1003, 118], 'Its **Package Type**: stops and drivers per plan.', '**Package Type**: التوقفات والسائقون لكل خطة.', L),
+        D('as-utility', [539, 292, 1029, 407], '**White Label App**: your own brand.', '**White Label App**: علامتك التجارية.', L),
+      ] }),
+  );
+})();

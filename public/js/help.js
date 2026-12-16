@@ -44,6 +44,15 @@
   let ME = null, VIEWED = {}, VOTES = {}, CONFIG = { allowSignup: true, modules: { fleet: true } }, MODULE = 'fleet', player = null;
   const AR = () => store.get('fr-kb-ar') !== '0';
   const topicsOf = (m) => KB.topics.filter((t) => t.module === m);
+  // Some products have sections (Last Mile Delivery: On-demand / Scheduled). A guide's section is t.sub, else the first one.
+  const subsOf = (m) => (KB.subs && KB.subs[m]) || null;
+  const subOfTopic = (t) => { const ss = subsOf(t.module); return ss ? (t.sub || ss[0].id) : null; };
+  const SUB = {};
+  const curSub = (m) => { const ss = subsOf(m); if (!ss) return null; if (!SUB[m]) SUB[m] = store.get('fr-kb-sub-' + m) || ss[0].id; return ss.some((x) => x.id === SUB[m]) ? SUB[m] : ss[0].id; };
+  const setSub = (m, id) => { SUB[m] = id; store.set('fr-kb-sub-' + m, id); };
+  const topicsIn = (m) => { const sb = curSub(m); return sb ? topicsOf(m).filter((t) => subOfTopic(t) === sb) : topicsOf(m); };
+  const subTabs = (m, cls) => { const ss = subsOf(m); if (!ss) return ''; const sb = curSub(m);
+    return `<div class="subtabs ${cls || ''}" role="tablist" aria-label="${esc(KB.modules.find((x) => x.id === m).name.en)} sections">${ss.map((x) => `<a role="tab" aria-selected="${x.id === sb}" class="${x.id === sb ? 'on' : ''}" href="#p/${m}/${x.id}"><b>${esc(x.en)}</b><span class="ar">${esc(x.ar)}</span></a>`).join('')}</div>`; };
   const L = (o) => o.en;
 
   /* ---------------- auth screens ---------------- */
@@ -173,11 +182,11 @@
   }
   function rail() {
     const r = $('#rail');
-    const groups = Object.keys(KB.groups).filter((g) => topicsOf(MODULE).some((t) => t.group === g));
+    const groups = Object.keys(KB.groups).filter((g) => topicsIn(MODULE).some((t) => t.group === g));
     const cur = location.hash.slice(1);
     const curMod = KB.modules.find((m) => m.id === MODULE);
-    r.innerHTML = `<a class="back" href="#">← All products</a><div class="curmod">${esc(curMod.name.en)}<span class="ar ar-line">${esc(curMod.name.ar)}</span></div>
-      ${groups.map((g) => `<div class="grp"><h4>${esc(KB.groups[g].en)}</h4>${topicsOf(MODULE).filter((t) => t.group === g).map((t) => `<a href="#${t.id}" class="${t.id === cur ? 'on' : ''}"><span class="tick ${VIEWED[t.id] ? 'done' : ''}"></span><span>${esc(t.t.en)}</span>${t.demo ? '<span class="vid">Watch</span>' : ''}</a>`).join('')}</div>`).join('')}`;
+    r.innerHTML = `<a class="back" href="#">← All products</a><div class="curmod">${esc(curMod.name.en)}<span class="ar ar-line">${esc(curMod.name.ar)}</span></div>${subTabs(MODULE, 'mini')}
+      ${groups.map((g) => `<div class="grp"><h4>${esc(KB.groups[g].en)}</h4>${topicsIn(MODULE).filter((t) => t.group === g).map((t) => `<a href="#${t.id}" class="${t.id === cur ? 'on' : ''}"><span class="tick ${VIEWED[t.id] ? 'done' : ''}"></span><span>${esc(t.t.en)}</span>${t.demo ? '<span class="vid">Watch</span>' : ''}</a>`).join('')}</div>`).join('')}`;
     $$('.grp a', r).forEach((a) => (a.onclick = () => r.classList.remove('open')));
   }
   function wireSearch() {
@@ -227,7 +236,7 @@
     q.oninput = () => {
       if (!norm(q.value).trim()) { box.hidden = true; return; }
       const hits = find(q.value);
-      box.innerHTML = hits.length ? hits.map((t) => `<a href="#${t.id}"><b>${esc(t.t.en)}</b><small>${esc(KB.groups[t.group].en)} · ${esc(t.sum.en)}</small></a>`).join('') : '<p class="muted" style="padding:12px">No guides match. Try another word.</p>';
+      box.innerHTML = hits.length ? hits.map((t) => `<a href="#${t.id}"><b>${esc(t.t.en)}</b><small>${subOfTopic(t) ? esc(subsOf(t.module).find((x) => x.id === subOfTopic(t)).en) + ' · ' : ''}${esc(KB.groups[t.group].en)} · ${esc(t.sum.en)}</small></a>`).join('') : '<p class="muted" style="padding:12px">No guides match. Try another word.</p>';
       box.hidden = false;
       $$('a', box).forEach((a) => (a.onclick = () => { box.hidden = true; q.value = ''; }));
     };
@@ -238,8 +247,9 @@
     player && player.stop(); player = null;
     const id = location.hash.slice(1);
     const t = KB.topics.find((x) => x.id === id && CONFIG.modules[x.module]);
-    const pm = id.startsWith('p/') && KB.modules.find((m) => m.id === id.slice(2));
-    if (t) MODULE = t.module; else if (pm) MODULE = pm.id;
+    const pm = id.startsWith('p/') && KB.modules.find((m) => m.id === id.slice(2).split('/')[0]);
+    if (t) { MODULE = t.module; if (subOfTopic(t)) setSub(MODULE, subOfTopic(t)); }
+    else if (pm) { MODULE = pm.id; const sb = id.split('/')[2]; if (sb && (subsOf(MODULE) || []).some((x) => x.id === sb)) setSub(MODULE, sb); }
     const onProducts = !t && !pm;
     $('.shell').classList.toggle('norail', onProducts);
     $('#navbtn').hidden = onProducts;
@@ -273,12 +283,14 @@
     </div>`;
   }
   function home() {
-    const list = topicsOf(MODULE), seen = list.filter((t) => VIEWED[t.id]).length;
+    const list = topicsIn(MODULE), seen = list.filter((t) => VIEWED[t.id]).length;
     const mod = KB.modules.find((m) => m.id === MODULE);
+    const sub = (subsOf(MODULE) || []).find((x) => x.id === curSub(MODULE));
     const first = (ME.name || '').split(/\s+/)[0];
     $('#main').innerHTML = `<div class="page">
       <nav class="crumbs"><a href="#">All products</a><span>/</span><span>${esc(mod.name.en)}</span></nav>
       <div class="hello"><span class="eyebrow">${esc(mod.name.en)}</span><h1>Hi ${esc(first)}, what would you like to learn?</h1><p class="ar h1ar" style="color:var(--muted);font-size:19px;margin-top:8px;text-align:start">ماذا تريد أن تتعلّم اليوم؟</p></div>
+      ${sub ? `${subTabs(MODULE)}<div class="subinfo"><p>${md(sub.desc.en)}</p><p class="ar ar-line">${md(sub.desc.ar)}</p></div>` : ''}
       <div class="progress"><span><b>${seen} of ${list.length}</b> guides opened</span><span class="pbar"><i style="width:${list.length ? Math.round((seen / list.length) * 100) : 0}%"></i></span>${seen < list.length ? `<a class="btn sm" href="#${(list.find((t) => !VIEWED[t.id]) || list[0]).id}">Next guide</a>` : ''}</div>
       <div class="search mobsearch" style="margin:0;max-width:none">${I.search}<input id="q2" type="search" placeholder="Search guides" aria-label="Search guides"></div>
       ${Object.keys(KB.groups).filter((g) => list.some((t) => t.group === g)).map((g) => `<section class="sect"><h2>${esc(KB.groups[g].en)} <span class="ar" style="font-size:16px;color:var(--muted);font-weight:400">${esc(KB.groups[g].ar)}</span></h2>
@@ -287,10 +299,10 @@
     const q2 = $('#q2'); if (q2) q2.oninput = () => { const q = $('#q'); q.value = q2.value; $('.search').style.display = 'block'; q.dispatchEvent(new Event('input')); q.focus(); };
   }
   function topic(t) {
-    const list = topicsOf(t.module); const k = list.indexOf(t); const prev = list[k - 1], next = list[k + 1];
+    const list = topicsIn(t.module); const k = list.indexOf(t); const prev = list[k - 1], next = list[k + 1];
     const mod = KB.modules.find((m) => m.id === t.module);
     $('#main').innerHTML = `<article class="page">
-      <nav class="crumbs"><a href="#">All products</a><span>/</span><a href="#p/${mod.id}">${esc(mod.name.en)}</a><span>/</span><span>${esc(KB.groups[t.group].en)}</span></nav>
+      <nav class="crumbs"><a href="#">All products</a><span>/</span><a href="#p/${mod.id}">${esc(mod.name.en)}</a><span>/</span>${subOfTopic(t) ? `<a href="#p/${mod.id}/${subOfTopic(t)}">${esc(subsOf(mod.id).find((x) => x.id === subOfTopic(t)).en)}</a><span>/</span>` : ''}<span>${esc(KB.groups[t.group].en)}</span></nav>
       <header><h1>${esc(t.t.en)}</h1><p class="ar h1ar">${esc(t.t.ar)}</p></header>
       <div><p class="sum">${md(t.sum.en)}</p><p class="ar ar-line">${md(t.sum.ar)}</p></div>
       ${t.demo ? '<div id="demo"></div>' : ''}
