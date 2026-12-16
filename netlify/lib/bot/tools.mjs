@@ -67,6 +67,17 @@ export const TOOLS = [
   tool('export_excel', 'Export one or more datasets to a downloadable Excel file (one sheet each). Use when the user asks for a report, file, Excel or download.', { dataset_ids: { type: 'array', items: { type: 'string' } }, filename: { type: 'string' }, sheet_names: { type: 'array', items: { type: 'string' } } }, ['dataset_ids', 'filename']),
 ];
 
+// Whole-fleet requests over long periods are heavy queries on the Fleetroot servers, so they are capped.
+// Picking one vehicle, driver, student or school allows longer periods.
+export const FLEET_MAX_DAYS = 31;
+export function fleetSpanError(args = {}) {
+  if (args.vehicle || args.driver || args.student || args.school) return null;
+  const f = /^\d{4}-\d{2}-\d{2}/.test(args.from_date || '') ? Date.parse(args.from_date.slice(0, 10)) : NaN;
+  const t = /^\d{4}-\d{2}-\d{2}/.test(args.to_date || '') ? Date.parse(args.to_date.slice(0, 10)) : NaN;
+  if (isNaN(f) || isNaN(t) || Math.round((t - f) / 864e5) < FLEET_MAX_DAYS) return null;
+  return `For the whole fleet, please choose ${FLEET_MAX_DAYS} days or less, or pick one vehicle or driver for a longer period.`;
+}
+
 export class ToolRunner {
   // searchHelp(query) -> [{ title, url, content }]
   constructor(fr, store, { searchHelp, log } = {}) { this.fr = fr; this.store = store; this.searchHelp = searchHelp; this.log = log || (() => {}); this.downloads = []; }
@@ -75,6 +86,7 @@ export class ToolRunner {
     this.log(`[tool] ${name} ${JSON.stringify(args).slice(0, 300)}`);
     const fn = this[`t_${name}`];
     if (!fn) return { error: `Unknown tool '${name}'` };
+    const span = fleetSpanError(args); if (span) return { error: span };
     try { return await fn.call(this, args); } catch (e) { return { error: e instanceof FleetrootError || e instanceof Error ? e.message : String(e) }; }
   }
 

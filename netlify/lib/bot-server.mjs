@@ -133,7 +133,16 @@ export function botApi(ctx) {
           message: kind === 'ask' ? String(body.message).slice(0, 2000) : undefined, label: String(body.label || '').slice(0, 200),
           session: /^[A-Za-z0-9_-]{8,40}$/.test(body.session || '') ? body.session : crypto.randomBytes(9).toString('base64url'),
         };
+        // one request at a time per customer, so nobody can start many heavy reports at once
+        if (kind !== 'options') {
+          const act = await jobs.get('active/' + u.id, { type: 'json' });
+          if (act && Date.now() - act.at < 16 * 60_000) {
+            const pj = await jobs.get(act.id, { type: 'json' });
+            if (pj && pj.status !== 'done' && pj.status !== 'error') return json(429, { error: 'Your previous request is still running. Please wait for it to finish, then try again.', busy: true });
+          }
+        }
         const id = await start(u, kind, input);
+        if (kind !== 'options') await jobs.setJSON('active/' + u.id, { id, at: Date.now() });
         return json(202, { job: id, session: input.session });
       }
       const jm = path.match(/^\/bot\/job\/([A-Za-z0-9_-]{10,30})$/);

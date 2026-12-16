@@ -3,7 +3,7 @@
 // vehicle (all or one), vehicle1 (exactly one), driver, driver1, student1, school1, period.
 import * as commute from './commute.mjs';
 import { FleetrootError } from './fleetroot.mjs';
-import { ALERT_TYPES } from './tools.mjs';
+import { ALERT_TYPES, FLEET_MAX_DAYS } from './tools.mjs';
 import { flatten, columns, num, num0, round, isBlank, valueCounts, nunique, sortBy, normName, pmap } from './table.mjs';
 
 const MAX_DAYS = 92, SHORT_DAYS = 7, PREVIEW_ROWS = 25, TOP_N = 10, MAX_SENSOR_VEHICLES = 60, WRONG_STOP_METRES = 200;
@@ -228,7 +228,12 @@ export async function run(runner, input) {
   let title = category === 'live' && it.h === 'live' ? `Live status: ${it.label.toLowerCase()}` : it.label;
   let dates = {};
   if (needs.includes('period')) {
-    const [f, t, label] = resolvePeriod(runner.fr, period, from_date, to_date, it.max_days || MAX_DAYS);
+    let max = it.max_days || MAX_DAYS;
+    const one = vehicle || driver || student || school; // one vehicle/driver/… may use a longer period than the whole fleet
+    if (!one && max > FLEET_MAX_DAYS) max = FLEET_MAX_DAYS;
+    let f, t, label;
+    try { [f, t, label] = resolvePeriod(runner.fr, period, from_date, to_date, max); }
+    catch (e) { if (!one && max === FLEET_MAX_DAYS && /days or less/.test(e.message)) throw new GuidedError(`For the whole fleet, please choose ${FLEET_MAX_DAYS} days or less, or pick one vehicle for a longer period.`); throw e; }
     dates = { from_date: f, to_date: t }; title += `, ${label}`;
   }
   title += [vehicle, driver, student, school].filter(Boolean).map((x) => `, ${x}`).join('');

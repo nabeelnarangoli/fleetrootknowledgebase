@@ -180,6 +180,7 @@
       const st = botStatus(u);
       if (body.kind === 'ask' && !st.ownAi) { if (st.limit <= 0) return res(403, { error: "Typed questions aren't included in your plan. Use the menu buttons, or add your own Claude API key in ChatBot settings.", needKey: true }); if (st.usedToday >= st.limit) return res(429, { error: `You've used today's ${st.limit} AI questions. The menu buttons still work, and AI questions reset tomorrow.`, needKey: true }); }
       const id = rand().slice(0, 16); const session = /^[A-Za-z0-9_-]{8,40}$/.test(body.session || '') ? body.session : rand().slice(0, 12);
+      if (body.kind !== 'options') { const act = JOBS['active/' + u.id]; if (act && JOBS[act] && JOBS[act].status === 'running') return res(429, { error: 'Your previous request is still running. Please wait for it to finish, then try again.', busy: true }); JOBS['active/' + u.id] = id; }
       JOBS[id] = { status: 'running' };
       runJob(u, body, session).then((r) => (JOBS[id] = { status: 'done', result: r }), (e) => { console.error(e); JOBS[id] = { status: 'error', error: e.message || 'Something went wrong.' }; });
       return res(202, { job: id, session });
