@@ -89,7 +89,8 @@
   .railtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; } .railtop .back { margin: 0; }
   .railbtn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); display: inline-grid; place-items: center; cursor: pointer; flex: none; }
   .railbtn:hover { color: var(--violet-ink); border-color: var(--violet); }
-  .railopen { display: none; }
+  .railopen { display: none; background: var(--violet); border-color: var(--violet); color: #fff; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--violet) 60%, transparent); }
+  .railopen:hover { color: #fff; border-color: var(--violet); filter: brightness(1.1); }
   .shell.railfold { grid-template-columns: 60px minmax(0, 1fr); }
   .shell.railfold .rail { padding: 14px 11px; overflow: hidden; }
   .shell.railfold .rail > :not(.railopen) { display: none; }

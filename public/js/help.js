@@ -202,8 +202,8 @@
       const st = JSON.parse(store.get('fr-kb-grp') || '{}'); if (now) st[g.dataset.g] = 1; else delete st[g.dataset.g]; store.set('fr-kb-grp', JSON.stringify(st));
     }));
     // hide the whole list on wide screens to give the guide more room
-    const sh = $('.shell'); const setFold = (on) => { sh.classList.toggle('railfold', on); store.set('fr-kb-rail', on ? '1' : null); };
-    sh.classList.toggle('railfold', store.get('fr-kb-rail') === '1');
+    const sh = $('.shell'); const setFold = (on) => { sh.classList.toggle('railfold', on); store.set('fr-kb-rail', on ? null : '0'); };
+    sh.classList.toggle('railfold', store.get('fr-kb-rail') !== '0'); // hidden by default; '0' = the person opened it
     $('#railfold').onclick = () => setFold(true); $('#railopen').onclick = () => setFold(false);
   }
   function wireSearch() {
