@@ -11,12 +11,12 @@ window.KB = {
       blurb: { en: 'Live GPS tracking, trip history, reports, alerts, service and maintenance.', ar: 'تتبع مباشر بنظام GPS، وسجل الرحلات، والتقارير، والتنبيهات، والصيانة.' } },
     { id: 'lastmile', name: { en: 'Last Mile Delivery', ar: 'توصيل الميل الأخير' },
       blurb: { en: 'Plan routes, dispatch orders to drivers and collect proof of delivery.', ar: 'تخطيط المسارات، وإسناد الطلبات للسائقين، وإثبات التسليم.' } },
-    { id: 'addons', name: { en: 'Add-Ons', ar: 'الإضافات' },
-      blurb: { en: 'Extra features for every Fleetroot product: SMS and email senders, delivery features, online stores and more.', ar: 'ميزات إضافية لكل منتجات Fleetroot: مزودو SMS والبريد، وميزات التوصيل، والمتاجر الإلكترونية وغيرها.' } },
     { id: 'school', name: { en: 'School Commute', ar: 'النقل المدرسي' },
       blurb: { en: 'Student transport: routes, trips, attendance and parent updates.', ar: 'نقل الطلاب: المسارات والرحلات والحضور وإشعارات أولياء الأمور.' } },
     { id: 'orders', name: { en: 'Order Management', ar: 'إدارة الطلبات' },
       blurb: { en: 'Import, pool and schedule orders from your store or ERP.', ar: 'استيراد الطلبات وتجميعها وجدولتها من متجرك أو نظام ERP.' } },
+    { id: 'addons', name: { en: 'Add-Ons', ar: 'الإضافات' },
+      blurb: { en: 'Extra features for every Fleetroot product: SMS and email senders, delivery features, online stores and more.', ar: 'ميزات إضافية لكل منتجات Fleetroot: مزودو SMS والبريد، وميزات التوصيل، والمتاجر الإلكترونية وغيرها.' } },
   ],
 
   groups: {
