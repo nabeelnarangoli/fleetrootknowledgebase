@@ -5,7 +5,8 @@
   const KEY = 'fr-kb-preview-db';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } };
   const save = (db) => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
-  let db = load() || { users: {}, tokens: {}, settings: { allowSignup: true, modules: { fleet: true, lastmile: true, school: false, orders: false } }, stats: {}, inbox: [] };
+  let db = load() || { users: {}, tokens: {}, settings: { allowSignup: true, modules: { fleet: true, lastmile: true, addons: true, school: false, orders: false } }, stats: {}, inbox: [] };
+  if (!db.aoOn) { db.settings.modules.addons = true; db.aoOn = 1; } // Add-Ons guides added: switch them on once
   if (!db.lmdOn) { db.settings.modules.lastmile = true; db.lmdOn = 1; } // Last Mile Delivery guides added: switch them on once
   const commit = () => save(db);
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;

@@ -11,6 +11,8 @@ window.KB = {
       blurb: { en: 'Live GPS tracking, trip history, reports, alerts, service and maintenance.', ar: 'تتبع مباشر بنظام GPS، وسجل الرحلات، والتقارير، والتنبيهات، والصيانة.' } },
     { id: 'lastmile', name: { en: 'Last Mile Delivery', ar: 'توصيل الميل الأخير' },
       blurb: { en: 'Plan routes, dispatch orders to drivers and collect proof of delivery.', ar: 'تخطيط المسارات، وإسناد الطلبات للسائقين، وإثبات التسليم.' } },
+    { id: 'addons', name: { en: 'Add-Ons', ar: 'الإضافات' },
+      blurb: { en: 'Extra features for every Fleetroot product: SMS and email senders, delivery features, online stores and more.', ar: 'ميزات إضافية لكل منتجات Fleetroot: مزودو SMS والبريد، وميزات التوصيل، والمتاجر الإلكترونية وغيرها.' } },
     { id: 'school', name: { en: 'School Commute', ar: 'النقل المدرسي' },
       blurb: { en: 'Student transport: routes, trips, attendance and parent updates.', ar: 'نقل الطلاب: المسارات والرحلات والحضور وإشعارات أولياء الأمور.' } },
     { id: 'orders', name: { en: 'Order Management', ar: 'إدارة الطلبات' },
@@ -22,7 +24,7 @@ window.KB = {
     track: { en: 'Tracking your fleet', ar: 'تتبع أسطولك' },
     reports: { en: 'Reports and alerts', ar: 'التقارير والتنبيهات' },
     service: { en: 'Service and maintenance', ar: 'الخدمة والصيانة' },
-    insight: { en: 'Insights and add-ons', ar: 'التحليلات والإضافات' },
+    insight: { en: 'Insights', ar: 'التحليلات' },
     settings: { en: 'Settings', ar: 'الإعدادات' },
     help: { en: 'Help', ar: 'المساعدة' },
   },
@@ -225,15 +227,6 @@ window.KB = {
         { en: '**Watch Log Report** shows trackers offline for 2–3, 4–21 or more than 21 days.', ar: 'يعرض **Watch Log Report** الأجهزة غير المتصلة لمدة 2–3 أيام أو 4–21 يومًا أو أكثر من 21 يومًا.' },
         { en: 'Change the dates, group or vehicles at the top and click **Search** to refresh.', ar: 'غيّر التواريخ أو المجموعة أو المركبات في الأعلى وانقر **Search** للتحديث.' },
       ] },
-    { id: 'add-ons', module: 'fleet', group: 'insight',
-      t: { en: 'Add-Ons (SMS and email)', ar: 'الإضافات (SMS والبريد)' },
-      sum: { en: 'Connect SMS and email services so alerts reach people.', ar: 'اربط خدمات SMS والبريد الإلكتروني لتصل التنبيهات إلى الأشخاص.' },
-      steps: [
-        { en: 'Open **MORE → Add-On**.', ar: 'افتح **MORE ← Add-On**.' },
-        { en: '**Channel** lists email and SMS gateways such as SMTP, Twilio and SMS Country. **Utility** lists link shorteners and Employee Management.', ar: 'يعرض **Channel** بوابات البريد وSMS مثل SMTP وTwilio وSMS Country، ويعرض **Utility** أدوات اختصار الروابط وEmployee Management.' },
-        { en: 'Switch on a card\'s toggle to set it up. **Activated** shows what you use.', ar: 'فعّل مفتاح البطاقة لإعدادها. يعرض **Activated** ما تستخدمه.' },
-      ] },
-
     /* ---------------- Settings ---------------- */
     { id: 'vehicles', module: 'fleet', group: 'settings',
       t: { en: 'Update vehicle details', ar: 'تحديث بيانات المركبة' },
@@ -458,13 +451,6 @@ window.KB = {
       D('an1-analytics', [86.2, 67, 23, 28], '**Violation Summary** of driving violations.', '**Violation Summary** لمخالفات القيادة.', L),
       D('an1-analytics', [10.1, 14.7, 16.6, 3.6], 'Change the dates.', 'غيّر التواريخ.', L),
       D('an1-analytics', [41.05, 14.71, 3.72, 3.53], 'Click **Search** to refresh.', 'انقر **Search** للتحديث.'),
-    ],
-    'add-ons': [
-      D('nav-more-service', [30.6, 14.7, 13, 5], 'Open **MORE → Add-On**.', 'افتح **MORE ← Add-On**.'),
-      D('ad1-addons', [7.5, 15.6, 11, 3], '**Channel** holds email and SMS. **Utility** holds other tools.', '**Channel** للبريد وSMS، و**Utility** لأدوات أخرى.', L),
-      D('ad1-addons', [17.6, 27.3, 31.4, 14], 'Each card is one service, such as **SMTP**.', 'كل بطاقة خدمة واحدة، مثل **SMTP**.', L),
-      D('ad1-addons', [31.4, 31.4, 3, 3.2], 'Switch on the toggle to set it up.', 'فعّل المفتاح لإعدادها.'),
-      D('ad1-addons', [11.5, 9.6, 8, 2.8], '**Activated** shows the ones you use.', '**Activated** يعرض ما تستخدمه.', L),
     ],
     vehicles: [
       D('o1-dashboard', [92.4, 2.4, 2.2, 4], 'Click the gear icon.', 'انقر أيقونة الترس.'),
@@ -1402,7 +1388,6 @@ window.KB = {
     'work-order': 'work order repair garage job card أمر عمل إصلاح',
     'driver-scorecards': 'driver scorecard score behaviour harsh braking speeding تقييم السائق',
     'analytics': 'analytics charts dashboard utilization تحليلات',
-    'add-ons': 'add-on addon sms email credits إضافات رسائل',
     'vehicles': 'vehicle vehicles asset car truck plate details edit vehicle مركبة مركبات',
     'alert-settings': 'alert settings create alert over speed geofence ignition إعداد تنبيه',
     'drivers': 'driver drivers add driver new driver employee سائق سائقين',
@@ -1507,8 +1492,6 @@ window.KB = {
     sorders: { en: 'Orders', ar: 'الطلبات' },
     sroute: { en: 'Route planning and trips', ar: 'تخطيط المسارات والرحلات' },
     sdispatch: { en: 'Dispatch and route monitoring', ar: 'الإسناد ومراقبة المسارات' },
-    ssettings: { en: 'Setting (Scheduled account)', ar: 'الإعدادات (حساب المجدول)' },
-    saddon: { en: 'Add-Ons explained', ar: 'شرح الإضافات Add-Ons' },
   });
   const T = (id, group, t, sum, steps, extra = {}) => ({ id, module: 'lastmile', sub: 'scheduled', group, t, sum, steps, ...extra });
   const S = (en, ar) => ({ en, ar });
@@ -1769,46 +1752,26 @@ window.KB = {
     ], { kw: 'drivers panel on duty off duty riders team dispatch السائقون مناوب',
       demo: [D('d-drivers', [1340, 50, 1568, 160], '**Individual** / **Team**, then **All**, **On Duty** or **Off Duty**.', '**Individual** / **Team** ثم **All** أو **On Duty** أو **Off Duty**.', L)] }),
 
-    /* ---------------- Settings ---------------- */
-    T('lsc-settings', 'ssettings', S('What is extra in Setting for Scheduled', 'ما الإضافي في الإعدادات للمجدول'),
-      S('The Setting page of a Scheduled account: the sections and links not covered under On-demand.', 'صفحة الإعدادات في حساب المجدول: الأقسام والروابط غير المشروحة في التوصيل عند الطلب.'), [
-      S('Click the gear icon to open **Setting**.', 'انقر أيقونة الترس لفتح **Setting**.'),
-      S('**Admin Setup** adds fleet items: **Vehicle**, **Vehicle Model**, **Alert Settings**, **Usage Analytics** and **Employee** (see the next guides). **Vehicle** and **Vehicle Model** work as in the Fleet Management guides.', 'يضيف **Admin Setup** بنود الأسطول: **Vehicle** و**Vehicle Model** و**Alert Settings** و**Usage Analytics** و**Employee** (انظر الأدلة التالية). يعمل **Vehicle** و**Vehicle Model** كما في أدلة إدارة الأسطول.'),
-      S('**Order Setup** adds **Route Configuration**: the default start and end location and times used when you create trips from orders.', 'يضيف **Order Setup** رابط **Route Configuration**: موقع ووقت البداية والنهاية الافتراضيان عند إنشاء الرحلات من الطلبات.'),
-      S('**Route Setup**: **Route Configuration**, **Driver Configuration** and **Road Condition Configuration** for the route planner (see **Route Setup: configure the route planner**).', '**Route Setup**: **Route Configuration** و**Driver Configuration** و**Road Condition Configuration** لمخطط المسارات (انظر **Route Setup: إعداد مخطط المسارات**).'),
-      S('**IoT Device Thresholds**: the GPS device limits for **Over Speed**, **Seat Belt**, **Idling**, **Stoppage**, **Trips**, **Delayed Data**, **Driver Identification**, **Fuel**, **Map Configuration**, **ROI Fuel Cost** and **ROI Idling Consumption**.', '**IoT Device Thresholds**: حدود جهاز GPS لـ **Over Speed** و**Seat Belt** و**Idling** و**Stoppage** و**Trips** و**Delayed Data** و**Driver Identification** و**Fuel** و**Map Configuration** و**ROI Fuel Cost** و**ROI Idling Consumption**.'),
-      S('**Service & Maintenance**: **Service Type**, **Renewal Type** and **Misc. Expense Type** for vehicle service records.', '**Service & Maintenance**: **Service Type** و**Renewal Type** و**Misc. Expense Type** لسجلات صيانة المركبات.'),
-      S('Everything else (Dispatch Setup, Customer Delivery Setup, Rider App, the rest of Order Setup, Integrations) is the same as On-demand: see **On-demand → Setting, page by page**.', 'كل ما عدا ذلك (Dispatch Setup وCustomer Delivery Setup وRider App وبقية Order Setup وIntegrations) مثل التوصيل عند الطلب: انظر **On-demand ← Setting, page by page**.'),
-    ], { kw: 'setting settings scheduled iot device thresholds service maintenance order setup route configuration الإعدادات',
-      demo: [
-        D('s-top', [652, 100, 1300, 355], '**Admin Setup**: vehicles, alerts, usage, employees.', '**Admin Setup**: المركبات والتنبيهات والاستخدام والموظفون.', L),
-        D('s-mid', [652, 598, 778, 618], 'Order Setup → **Route Configuration**.', 'Order Setup ← **Route Configuration**.', L),
-        D('s-orderroute', [156, 16, 1411, 432], 'Default start, end and times for trips.', 'البداية والنهاية والأوقات الافتراضية للرحلات.', L),
-        D('s-bottom', [12, 90, 1556, 228], '**Route Setup** for the route planner.', '**Route Setup** لمخطط المسارات.', L),
-        D('s-bottom', [12, 237, 1556, 445], '**IoT Device Thresholds** for the GPS devices.', '**IoT Device Thresholds** لأجهزة GPS.', L),
-        D('s-bottom', [12, 618, 1556, 755], '**Service & Maintenance** types.', 'أنواع **Service & Maintenance**.', L),
-      ] }),
+  );
+})();
 
-    T('lsc-set-employee', 'ssettings', S('Employee, Usage Analytics and Alert Settings', 'Employee وUsage Analytics وAlert Settings'),
-      S('Three Admin Setup pages found on Scheduled accounts.', 'ثلاث صفحات في Admin Setup في حسابات المجدول.'), [
-      S('**Employee**: staff records (not drivers) with **RFID** or **iButton** card numbers, code, contact, division, work location, profession, payroll type, daily working hours and business hours. It also shows each person’s last check-in and check-out. Click **New** to add one; right-click a row to edit.', '**Employee**: سجلات الموظفين (غير السائقين) مع أرقام بطاقات **RFID** أو **iButton** والرمز وجهة الاتصال والقسم وموقع العمل والمهنة ونوع الراتب وساعات العمل اليومية وساعات العمل. ويعرض آخر تسجيل دخول وخروج لكل شخص. انقر **New** للإضافة، وانقر بالزر الأيمن على الصف للتعديل.'),
-      S('**Usage Analytics**: how many **Email** and **SMS** messages your plan allows (**Limit**), how many are left (**Balance**) and how many were **Used**.', '**Usage Analytics**: عدد رسائل **Email** و**SMS** المسموحة في باقتك (**Limit**) والمتبقية (**Balance**) والمستخدمة (**Used**).'),
-      S('**Alert Settings**: one row per vehicle and one column per alert (**Continuous Driving**, **Daily Driving Limit**, **Delayed Data**, **Idling**, **Ignition**, **Over Speed**, **Overstay**, **Temperature**, **POI Fence**, **Rash Driving**, **Door** and more). A tick means the alert is on for that vehicle.', '**Alert Settings**: صف لكل مركبة وعمود لكل تنبيه (**Continuous Driving** و**Daily Driving Limit** و**Delayed Data** و**Idling** و**Ignition** و**Over Speed** و**Overstay** و**Temperature** و**POI Fence** و**Rash Driving** و**Door** وغيرها). العلامة تعني أن التنبيه مفعّل لتلك المركبة.'),
-    ], { kw: 'employee rfid ibutton usage analytics email sms limit balance alert settings الموظفون التنبيهات',
-      menu: ['employee', 'usage analytics', 'alert settings'],
-      demo: [
-        D('s-top', [1170, 330, 1240, 350], 'Click **Employee**.', 'انقر **Employee**.'),
-        D('s-employee', [20, 157, 1548, 185], 'Staff with RFID/iButton, work hours and check-ins.', 'الموظفون مع RFID/iButton وساعات العمل وتسجيلات الحضور.', L),
-        D('s-top', [1170, 267, 1270, 287], '**Usage Analytics**.', '**Usage Analytics**.'),
-        D('s-usage', [183, 70, 1351, 443], 'Email and SMS limit, balance and used.', 'حد الرسائل والرصيد والمستخدم للبريد وSMS.', L),
-        D('s-top', [1170, 140, 1260, 160], '**Alert Settings**.', '**Alert Settings**.'),
-        D('s-alerts', [198, 160, 1548, 293], 'Ticks show which alerts are on for each vehicle.', 'العلامات تبيّن التنبيهات المفعّلة لكل مركبة.', L),
-      ] }),
-
+/* =====================================================================
+   Add-Ons: common to every product (MORE → Add-On)
+   Screenshots: the lsc-as-* and lsc-ao-* images, 1568 x 764.
+   ===================================================================== */
+(function () {
+  const KB = window.KB;
+  KB.groups.addons = { en: 'Add-Ons explained', ar: 'شرح الإضافات' };
+  const A = (id, t, sum, steps, extra = {}) => ({ id, module: 'addons', group: 'addons', t, sum, steps, ...extra });
+  const S = (en, ar) => ({ en, ar });
+  const B = (x1, y1, x2, y2) => [+((x1 + x2) / 2 / 15.68).toFixed(1), +((y1 + y2) / 2 / 7.64).toFixed(1), +((x2 - x1) / 15.68).toFixed(1), +((y2 - y1) / 7.64).toFixed(1)];
+  const D = (img, box, en, ar, act) => (act ? { img: 'lsc-' + img, at: B(...box), act, en, ar } : { img: 'lsc-' + img, at: B(...box), en, ar });
+  const L = 'look';
+  KB.topics.push(
     /* ---------------- Add-Ons ---------------- */
-    T('lsc-addons', 'saddon', S('The Add-Ons page', 'صفحة الإضافات Add-Ons'),
+    A('add-ons', S('The Add-Ons page', 'صفحة الإضافات Add-Ons'),
       S('Where to switch extra features on, what the price labels mean, and how to configure them.', 'أين تفعّل الميزات الإضافية، ومعنى علامات السعر، وكيف تُعدّها.'), [
-      S('Click **MORE** in the top bar and choose **Add-On**. (**MORE** also has **Customer Feedback**, **Route Planner** and **Service**.)', 'انقر **MORE** في الشريط العلوي واختر **Add-On**. (فيه أيضًا **Customer Feedback** و**Route Planner** و**Service**.)'),
+      S('Click **MORE** in the top bar and choose **Add-On**. The page is the same in Fleet Management and Last Mile Delivery; you see the add-ons for your subscription.', 'انقر **MORE** في الشريط العلوي واختر **Add-On**. الصفحة نفسها في إدارة الأسطول والتوصيل، وتظهر الإضافات الخاصة باشتراكك.'),
       S('**All Apps** shows everything; **Activated** shows only what you use. The number shows how many are listed. Search by name, or filter **All**, **Free**, **Paid** or **On Requested**.', '**All Apps** يعرض الكل، و**Activated** يعرض المفعّل فقط، والرقم يبيّن العدد. ابحث بالاسم أو صفِّ **All** أو **Free** أو **Paid** أو **On Requested**.'),
       S('Tabs: **Channel** (email, SMS and WhatsApp senders), **Dispatch** (delivery features), **E-Commerce** (online stores), **Utility** (links, broadcast, route planner, white label) and **All**.', 'التبويبات: **Channel** (مزودو البريد وSMS وواتساب) و**Dispatch** (ميزات التوصيل) و**E-Commerce** (المتاجر) و**Utility** (الروابط والبث ومخطط المسارات والعلامة الخاصة) و**All**.'),
       S('Price labels: **FREE**, a monthly price such as **$ 20/Per Month**, **One Time**, or **Custom**. The switch turns an add-on on or off; **Activated On** shows the date.', 'علامات السعر: **FREE** أو سعر شهري مثل **$ 20/Per Month** أو **One Time** أو **Custom**. المفتاح يفعّل الإضافة أو يوقفها، و**Activated On** يبيّن التاريخ.'),
@@ -1825,7 +1788,7 @@ window.KB = {
         D('as-dispatch1', [876, 242, 1008, 270], '**CONTACT SUPPORT**: Fleetroot switches it on.', '**CONTACT SUPPORT**: يفعّلها Fleetroot.', L),
       ] }),
 
-    T('lsc-addons-channel', 'saddon', S('Channel add-ons: email, SMS and WhatsApp', 'إضافات Channel: البريد وSMS وواتساب'),
+    A('addons-channel', S('Channel add-ons: email, SMS and WhatsApp', 'إضافات Channel: البريد وSMS وواتساب'),
       S('Which provider sends your customer emails and SMS messages.', 'أي مزود يرسل رسائل البريد وSMS لعملائك.'), [
       S('**SMTP**: send emails through your own mail server, so customers get them from your address.', '**SMTP**: إرسال البريد عبر خادم بريدك، فتصل الرسائل للعملاء من عنوانك.'),
       S('**Sms country**, **Twilio** (email): send emails through SMS Country or Twilio.', '**Sms country** و**Twilio** (للبريد): إرسال البريد عبر SMS Country أو Twilio.'),
@@ -1840,7 +1803,7 @@ window.KB = {
         D('as-channel', [539, 549, 1029, 664], '**WhatsApp app**: on request.', '**WhatsApp app**: عند الطلب.', L),
       ] }),
 
-    T('lsc-addons-dispatch', 'saddon', S('Dispatch add-ons, one by one', 'إضافات Dispatch بندًا بندًا'),
+    A('addons-dispatch', S('Dispatch add-ons, one by one', 'إضافات Dispatch بندًا بندًا'),
       S('Every delivery feature on the Dispatch tab, what it does and what you can configure.', 'كل ميزة توصيل في تبويب Dispatch، ووظيفتها وما يمكن إعداده.'), [
       S('**Duplicate tasks** (FREE): find and manage duplicate tasks. **Recurring Task**: repeat tasks on a schedule.', '**Duplicate tasks** (مجانية): اكتشاف المهام المكررة وإدارتها. **Recurring Task**: تكرار المهام حسب جدول.'),
       S('**Secure pick up location**: hide the exact pickup location in the customer’s tracking link.', '**Secure pick up location**: إخفاء موقع الاستلام الدقيق في رابط التتبع للعميل.'),
@@ -1864,7 +1827,7 @@ window.KB = {
         D('as-dispatch2', [37, 612, 1518, 740], 'Hubs, feedback escalation, merchants.', 'المراكز وتصعيد التقييمات والتجار.', L),
       ] }),
 
-    T('lsc-addons-ecom', 'saddon', S('E-Commerce and Utility add-ons', 'إضافات E-Commerce وUtility'),
+    A('addons-ecom', S('E-Commerce and Utility add-ons', 'إضافات E-Commerce وUtility'),
       S('Bring orders in from your online store, and the utility extras.', 'جلب الطلبات من متجرك الإلكتروني، والإضافات المساعدة.'), [
       S('**E-Commerce** syncs orders from your store into Fleetroot automatically: **Shopify** (FREE, switch on), **Fleetroot OMS** (FREE), **Woo Commerce** and **Big Commerce** (FREE, on request), **Magento** and **Grubtech** (one-time fee, on request).', '**E-Commerce** يزامن طلبات متجرك مع Fleetroot تلقائيًا: **Shopify** (مجانية، فعّلها)، و**Fleetroot OMS** (مجانية)، و**Woo Commerce** و**Big Commerce** (مجانية، عند الطلب)، و**Magento** و**Grubtech** (رسوم لمرة واحدة، عند الطلب).'),
       S('**Utility → Bitly** and **Fleetroot** (FREE): shorten the links in customer messages, such as tracking links.', '**Utility ← Bitly** و**Fleetroot** (مجانية): تقصير الروابط في رسائل العملاء مثل روابط التتبع.'),
