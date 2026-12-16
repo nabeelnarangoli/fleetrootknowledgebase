@@ -240,6 +240,8 @@ export async function run(runner, input) {
   // show status codes as words (Fleetroot sends numbers)
   const VS = { 1: 'Running', 2: 'Idling', 3: 'Stopped', 4: 'Disconnected' };
   for (const r of rows) if (r && r.vehicle_status != null && VS[r.vehicle_status]) r.vehicle_status = VS[r.vehicle_status];
+  const TS = { 0: 'Unassigned', 1: 'Assigned', 2: 'Running', 3: 'Completed', 4: 'Cancelled', 5: 'On hold', 6: 'Reassigned', 8: 'New', 9: 'Failed', 10: 'Scheduled' };
+  for (const r of rows) if (r && r.task_status != null && TS[r.task_status] && /^\d+$/.test(String(r.task_status))) r.task_status = TS[r.task_status];
   const out = { title, row_count: rows.length, columns: [], rows: [], summary: ctx.summary ?? summarize(rows, category) };
   if (ctx.link) out.link = ctx.link;
   if (rows.length) {
