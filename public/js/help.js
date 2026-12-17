@@ -310,10 +310,21 @@
       ${sub ? `${subTabs(MODULE)}<div class="subinfo"><p>${md(sub.desc.en)}</p><p class="ar ar-line">${md(sub.desc.ar)}</p></div>` : ''}
       <div class="progress"><span><b>${seen} of ${list.length}</b> guides opened</span><span class="pbar"><i style="width:${list.length ? Math.round((seen / list.length) * 100) : 0}%"></i></span>${seen < list.length ? `<a class="btn sm" href="#${(list.find((t) => !VIEWED[t.id]) || list[0]).id}">Next guide</a>` : ''}</div>
       <div class="search mobsearch" style="margin:0;max-width:none">${I.search}<input id="q2" type="search" placeholder="Search guides" aria-label="Search guides"></div>
+      ${downloads(MODULE)}
       ${Object.keys(KB.groups).filter((g) => list.some((t) => t.group === g)).map((g) => `<section class="sect"><h2>${esc(KB.groups[g].en)} <span class="ar" style="font-size:16px;color:var(--muted);font-weight:400">${esc(KB.groups[g].ar)}</span></h2>
         <div class="cards">${list.filter((t) => t.group === g).map((t) => `<a class="card" href="#${t.id}">${t.demo ? '<span class="vid">Watch how</span>' : ''}<h3>${esc(t.t.en)}</h3><p>${esc(t.sum.en)}</p><p class="ar">${esc(t.t.ar)}</p></a>`).join('')}</div></section>`).join('')}
     </div>`;
     const q2 = $('#q2'); if (q2) q2.oninput = () => { const q = $('#q'); q.value = q2.value; $('.search').style.display = 'block'; q.dispatchEvent(new Event('input')); q.focus(); };
+  }
+  // PDF documents for a module (user manual, features list), from KB.downloads
+  function downloads(m) {
+    const list = (KB.downloads || {})[m] || [];
+    if (!list.length) return '';
+    return `<section class="sect dls"><h2>Downloads <span class="ar" style="font-size:16px;color:var(--muted);font-weight:400">التنزيلات</span></h2>
+      <div class="dlgrid">${list.map((x) => `<a class="dlcard" href="${esc(x.href)}" download target="_blank" rel="noopener">
+        <span class="dlic ${x.kind === 'list' ? 'alt' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>${x.kind === 'list' ? '<path d="M9 13l1.5 1.5L13 12M9 17h6"/>' : '<path d="M9 13h6M9 17h4"/>'}</svg></span>
+        <span class="dltx"><b>${esc(x.t.en)}</b><span class="ar ar-line dlar">${esc(x.t.ar)}</span><span class="dld">${esc(x.d.en)}</span><span class="ar ar-line dld">${esc(x.d.ar)}</span><span class="dlmeta">${esc(x.meta)}</span></span>
+        <span class="dlbtn">Download<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg></span></a>`).join('')}</div></section>`;
   }
   function topic(t) {
     const list = topicsIn(t.module); const k = list.indexOf(t); const prev = list[k - 1], next = list[k + 1];

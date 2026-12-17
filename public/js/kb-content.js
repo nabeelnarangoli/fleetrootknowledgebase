@@ -1846,3 +1846,19 @@ window.KB = {
       ] }),
   );
 })();
+
+/* ---------------------------------------------------------------------
+   Downloads: PDF documents shown on a module's home page (public/downloads/)
+   --------------------------------------------------------------------- */
+KB.downloads = {
+  fleet: [
+    { id: 'fleet-manual', kind: 'manual',
+      t: { en: 'Fleet Management User Manual', ar: 'دليل المستخدم: إدارة الأسطول' },
+      d: { en: 'The complete step-by-step guide, with screenshots: tracking, reports, alerts, maintenance and setup.', ar: 'الدليل الكامل خطوة بخطوة مع لقطات الشاشة: التتبع والتقارير والتنبيهات والصيانة والإعداد.' },
+      meta: 'PDF · 55 pages · 4 MB', href: 'downloads/fleetroot-fleet-management-user-manual.pdf' },
+    { id: 'fleet-features', kind: 'list',
+      t: { en: 'Fleet Management Features List', ar: 'قائمة ميزات إدارة الأسطول' },
+      d: { en: 'All 108 features of the Premium plan on two pages, grouped by area.', ar: 'جميع ميزات الباقة المميزة (108 ميزة) في صفحتين، مصنّفة حسب المجال.' },
+      meta: 'PDF · 2 pages · 190 KB', href: 'downloads/fleetroot-fleet-management-features-list.pdf' },
+  ],
+};

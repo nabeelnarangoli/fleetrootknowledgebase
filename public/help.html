@@ -119,6 +119,17 @@
   .subtabs a b { font: 600 15px var(--f-body); } .subtabs a .ar { font: 400 12.5px var(--f-ar); }
   .subtabs a:hover { color: var(--ink); } .subtabs a.on { background: var(--surface); color: var(--violet-ink); box-shadow: 0 1px 3px rgba(14,14,16,.08); }
   .subtabs.mini { margin: 4px 6px 10px; border-radius: 14px; grid-template-columns: 1fr 1fr; } .subtabs.mini a { padding: 6px 8px; border-radius: 10px; } .subtabs.mini a b { font-size: 13.5px; } .subtabs.mini a .ar { display: none; }
+  .dls { margin-top: 4px; }
+  .dlgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .dlcard { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 6px 14px; align-items: start; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+  .dlcard:hover { border-color: var(--violet); box-shadow: var(--shadow); }
+  .dlic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--violet); color: #fff; grid-row: 1 / span 2; }
+  .dlic.alt { background: var(--ink); }
+  .dltx { display: grid; gap: 3px; min-width: 0; } .dltx b { font: 700 17px/1.25 var(--f-display); letter-spacing: -.01em; }
+  .dlar { color: var(--muted); font-size: 15px; } .dld { color: var(--ink-2); font-size: 14.5px; line-height: 1.5; } .dlmeta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .dlbtn { grid-column: 2; grid-row: 2; align-self: end; justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 16px; border-radius: var(--pill); background: var(--violet-tint); color: var(--violet-ink); font: 600 14px var(--f-body); }
+  .dlcard:hover .dlbtn { background: var(--violet); color: #fff; }
+  @media (max-width: 520px) { .dlgrid { grid-template-columns: 1fr; } .dlcard { padding: 14px; } }
   .subinfo { background: var(--violet-tint); border-radius: var(--r); padding: 14px 18px; color: var(--ink-2); font-size: 15px; } .subinfo p { margin: 0; } .subinfo .ar { margin-top: 4px; }
   .progress { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
   .pbar { flex: 1; min-width: 160px; height: 8px; border-radius: 99px; background: var(--sunk); overflow: hidden; } .pbar i { display: block; height: 100%; background: var(--violet); border-radius: 99px; }
