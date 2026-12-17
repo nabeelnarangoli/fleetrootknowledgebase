@@ -1850,7 +1850,7 @@ window.KB = {
 /* ---------------------------------------------------------------------
    Downloads: PDF documents shown on a module's home page (public/downloads/)
    --------------------------------------------------------------------- */
-KB.downloads = {
+window.KB.downloads = {
   fleet: [
     { id: 'fleet-manual', kind: 'manual',
       t: { en: 'Fleet Management User Manual', ar: 'دليل المستخدم: إدارة الأسطول' },
@@ -1860,5 +1860,15 @@ KB.downloads = {
       t: { en: 'Fleet Management Features List', ar: 'قائمة ميزات إدارة الأسطول' },
       d: { en: 'All 108 features of the Premium plan on two pages, grouped by area.', ar: 'جميع ميزات الباقة المميزة (108 ميزة) في صفحتين، مصنّفة حسب المجال.' },
       meta: 'PDF · 2 pages · 190 KB', href: 'downloads/fleetroot-fleet-management-features-list.pdf' },
+  ],
+  lastmile: [
+    { id: 'lmd-manual', kind: 'manual',
+      t: { en: 'Last Mile Delivery User Manual', ar: 'دليل المستخدم: التوصيل للميل الأخير' },
+      d: { en: 'The complete step-by-step guide, with screenshots: orders, dispatch, route planning, proof of delivery, reports and setup, for On-demand and Scheduled.', ar: 'الدليل الكامل خطوة بخطوة مع لقطات الشاشة: الطلبات والإرسال وتخطيط المسارات وإثبات التسليم والتقارير والإعداد، للتوصيل الفوري والمجدول.' },
+      meta: 'PDF · 55 pages · 5 MB', href: 'downloads/fleetroot-last-mile-delivery-user-manual.pdf' },
+    { id: 'lmd-features', kind: 'list',
+      t: { en: 'Last Mile Delivery Features List', ar: 'قائمة ميزات التوصيل للميل الأخير' },
+      d: { en: 'All 138 features in 11 areas, marked for On-demand and Scheduled delivery.', ar: 'جميع الميزات (138 ميزة) في 11 مجالًا، مع توضيح ما يخص التوصيل الفوري والمجدول.' },
+      meta: 'PDF · 3 pages · 240 KB', href: 'downloads/fleetroot-last-mile-delivery-features-list.pdf' },
   ],
 };
