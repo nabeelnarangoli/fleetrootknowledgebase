@@ -12,6 +12,15 @@ const DAY = 864e5;
 const MODULES = ['fleet', 'lastmile', 'addons', 'school', 'orders'];
 const DEFAULT_SETTINGS = { allowSignup: true, modules: { fleet: true, lastmile: true, addons: true, school: false, orders: false }, bot: BOT_DEFAULTS };
 const ONLINE_MS = 3 * 60_000;
+// admin team members' access: cv/ce/cd customers view/edit/delete, bv/be ChatBot view/edit, gv guide stats, st settings
+const PERMS = ['cv', 'ce', 'cd', 'bv', 'be', 'gv', 'st'];
+const normPerms = (p = {}) => {
+  const o = Object.fromEntries(PERMS.map((k) => [k, !!p[k]]));
+  if (o.ce || o.cd) o.cv = true;
+  if (o.be) o.bv = true;
+  return o;
+};
+const ALL_PERMS = Object.fromEntries(PERMS.map((k) => [k, true]));
 
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra },
@@ -62,6 +71,7 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
     if (mac.length !== want.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(want))) return null;
     try { const p = JSON.parse(Buffer.from(body, 'base64url').toString()); return p.exp > Date.now() ? p : null; } catch { return null; }
   };
+  const publicStaff = (s) => ({ id: s.id, name: s.name, email: s.email, perms: normPerms(s.perms), active: s.active !== false, createdAt: s.createdAt, lastLogin: s.lastLogin || null, lastSeen: s.lastSeen || null, logins: s.logins || 0, online: !!s.lastSeen && Date.now() - new Date(s.lastSeen) < ONLINE_MS });
   const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, company: u.company || '', phone: u.phone || '', verified: !!u.verified, active: u.active !== false, createdAt: u.createdAt, verifiedAt: u.verifiedAt || null, lastSeen: u.lastSeen || null, logins: u.logins || 0, viewed: Object.keys(u.viewed || {}).length, online: !!u.lastSeen && Date.now() - new Date(u.lastSeen) < ONLINE_MS && (u.sv || 0) === (u.lastSv || 0) });
 
   return async function handle(req) {
@@ -74,6 +84,7 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
     const users = getStore('users');
     const tokens = getStore('tokens');
     const meta = getStore('meta');
+    const staff = getStore('staff');
     const getSettings = async () => {
       const s = (await meta.get('settings', { type: 'json' })) || {};
       return { ...DEFAULT_SETTINGS, ...s, modules: { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) }, bot: { ...BOT_DEFAULTS, ...(s.bot || {}) } };
@@ -246,6 +257,17 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
 
       /* ---------- admin ---------- */
       if (path === '/admin/login' && method === 'POST') {
+        const email = clean(body.email, 100).toLowerCase();
+        if (email) {
+          // a team member signs in with their own email and password
+          if (await limited('staff-login', 10, 300_000)) return json(429, { error: 'Too many tries. Wait 5 minutes.' });
+          const s = EMAIL_RE.test(email) ? await staff.get(keyOf(email), { type: 'json' }) : null;
+          if (!s || !checkPw(body.password || '', s.pw)) return json(401, { error: 'Wrong email or password.' });
+          if (s.active === false) return json(403, { error: 'Your admin access is switched off. Ask the main admin.' });
+          s.lastLogin = new Date().toISOString(); s.lastSeen = s.lastLogin; s.logins = (s.logins || 0) + 1;
+          await staff.setJSON(s.id, s);
+          return json(200, { token: sign({ r: 'admin', sid: s.id, sv: s.sv || 0, exp: Date.now() + (body.remember ? 14 * DAY : 0.5 * DAY) }, secret) });
+        }
         const att = (await meta.get('admin-attempts', { type: 'json' })) || { fails: 0, lockUntil: 0 };
         if (att.lockUntil > Date.now()) return json(429, { error: 'Too many wrong tries. Wait 5 minutes.' });
         if (!safeEqual(body.password || '', admin)) {
@@ -259,6 +281,86 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
 
       if (path.startsWith('/admin/')) {
         if (!auth || auth.r !== 'admin') return json(401, { error: 'Admin login needed.' });
+        let who = null; // null = the main admin (owner); otherwise a team member with limited access
+        if (auth.sid) {
+          who = await staff.get(auth.sid, { type: 'json' });
+          if (!who || who.active === false || (who.sv || 0) !== (auth.sv || 0)) return json(401, { error: 'Admin login needed.' });
+          if (!who.lastSeen || Date.now() - new Date(who.lastSeen) > 60_000) { who.lastSeen = new Date().toISOString(); await staff.setJSON(who.id, who); }
+        }
+        const perms = who ? normPerms(who.perms) : ALL_PERMS;
+        const deny = () => json(403, { error: 'You don\'t have access to this. Ask the main admin.' });
+
+        if (path === '/admin/me' && method === 'GET') return json(200, { owner: !who, name: who ? who.name : 'Main admin', email: who ? who.email : '', perms });
+        if (path === '/admin/me/password' && method === 'POST') {
+          if (!who) return json(400, { error: 'The main admin password is set in Netlify (ADMIN_PASSWORD).' });
+          if (!checkPw(body.password || '', who.pw)) return json(400, { error: 'Your current password is not right.' });
+          const bad = pwProblem(body.newPassword || ''); if (bad) return json(400, { error: bad });
+          who.pw = hashPw(body.newPassword); who.sv = (who.sv || 0) + 1; await staff.setJSON(who.id, who);
+          return json(200, { ok: true, token: sign({ r: 'admin', sid: who.id, sv: who.sv, exp: Date.now() + 14 * DAY }, secret) });
+        }
+
+        /* team members: only the main admin manages them */
+        if (path === '/admin/team' || path.startsWith('/admin/team/')) {
+          if (who) return deny();
+          if (path === '/admin/team' && method === 'GET') {
+            const { blobs } = await staff.list(); const out = [];
+            for (const b of blobs) { const s = await staff.get(b.key, { type: 'json' }); if (s) out.push(publicStaff(s)); }
+            out.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+            return json(200, { team: out });
+          }
+          if (path === '/admin/team' && method === 'POST') {
+            const name = clean(body.name, 60), email = clean(body.email, 100).toLowerCase();
+            if (!name) return json(400, { error: 'Enter their name.' });
+            if (!EMAIL_RE.test(email)) return json(400, { error: 'Enter a valid email address.' });
+            const bad = pwProblem(body.password || ''); if (bad) return json(400, { error: bad.replace('your password', 'the password') });
+            const key = keyOf(email);
+            if (await staff.get(key, { type: 'json' })) return json(409, { error: 'There is already a team member with this email.' });
+            const s = { id: key, name, email, pw: hashPw(body.password), perms: normPerms(body.perms), active: true, sv: 0, logins: 0, createdAt: new Date().toISOString() };
+            await staff.setJSON(key, s);
+            return json(201, { member: publicStaff(s) });
+          }
+          const tm = path.match(/^\/admin\/team\/([a-f0-9]{40})$/);
+          const s = tm ? await staff.get(tm[1], { type: 'json' }) : null;
+          if (!s) return json(404, { error: 'Team member not found.' });
+          if (method === 'PATCH') {
+            if (body.name !== undefined) { const n = clean(body.name, 60); if (!n) return json(400, { error: 'Name cannot be empty.' }); s.name = n; }
+            if (body.perms !== undefined) s.perms = normPerms(body.perms);
+            if (body.active !== undefined) { s.active = !!body.active; if (!s.active) s.sv = (s.sv || 0) + 1; }
+            if (body.password !== undefined) { const bad = pwProblem(body.password); if (bad) return json(400, { error: bad.replace('your password', 'the password') }); s.pw = hashPw(body.password); s.sv = (s.sv || 0) + 1; }
+            if (body.signOut === true) s.sv = (s.sv || 0) + 1;
+            await staff.setJSON(s.id, s);
+            return json(200, { member: publicStaff(s) });
+          }
+          if (method === 'DELETE') { await staff.delete(s.id); return json(200, { ok: true }); }
+          return json(405, { error: 'Not allowed.' });
+        }
+
+        // what each admin route needs
+        {
+          const um = path.match(/^\/admin\/users\/[^/]+(\/[a-z-]+)?$/);
+          let need = null;
+          if (path === '/admin/users' && method === 'GET') need = perms.cv || perms.bv ? null : 'cv';
+          else if (path === '/admin/users' && method === 'POST') need = 'ce';
+          else if (path === '/admin/settings' && method !== 'GET') need = 'st';
+          else if (path === '/admin/test-mail') need = 'st';
+          else if (path === '/admin/stats') need = 'gv';
+          else if (path === '/admin/bot/usage') need = 'bv';
+          else if (um) {
+            const sub = um[1] || '';
+            if (sub === '/chats' || sub === '/chat') need = 'bv';
+            else if (sub === '/logins') need = 'cv';
+            else if (sub === '/bot') need = 'be';
+            else if (sub) need = 'ce';
+            else if (method === 'DELETE') need = 'cd';
+            else if (method === 'PATCH') {
+              const botKeys = ['botOff', 'botSelf', 'botLimit', 'resetBot'];
+              const keys = Object.keys(body);
+              if (keys.some((k) => botKeys.includes(k)) && !perms.be) need = 'be';
+              else if (keys.some((k) => !botKeys.includes(k))) need = 'ce';
+            }
+          }
+          if (need && !perms[need]) return deny();
+        }
 
         if (path === '/admin/users' && method === 'GET') {
           const { blobs } = await users.list();

@@ -31,38 +31,52 @@
   const confirmBox = (title, text, ok, danger) => new Promise((res) => modal(`<h2>${title}</h2><p>${text}</p><div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button type="button" class="btn ${danger ? 'danger' : ''}" id="okb">${ok}</button></div>`,
     (m, close) => { $('#okb', m).onclick = () => { close(); res(true); }; $('[data-close]', m).addEventListener('click', () => res(false)); }));
 
-  let USERS = [], SETTINGS = null, STATS = {}, TAB = 'customers', FILTER = '', SHOW = 'all';
+  let USERS = [], SETTINGS = null, STATS = {}, TAB = 'customers', FILTER = '', SHOW = 'all', ME = null, TEAM = [];
+  const can = (p) => !!ME?.perms?.[p];
 
+  let STAFF_MODE = (() => { try { return localStorage.getItem('fr-kb-admin-mode') === 'team'; } catch (e) { return false; } })();
   function login(msg = '') {
     root.innerHTML = `<main class="auth wrap"><div class="authcard">${LOGO}<div><h1 style="font-size:26px">Admin panel</h1><p class="muted">Fleetroot Knowledge Base</p></div>
-      <form id="lf" style="display:grid;gap:14px"><div class="field"><label for="ap">Admin password</label><input id="ap" type="password" autocomplete="current-password" required></div>
+      <form id="lf" style="display:grid;gap:14px">
+      ${STAFF_MODE ? '<div class="field"><label for="ae">Your email</label><input id="ae" type="email" autocomplete="username" required></div>' : ''}
+      <div class="field"><label for="ap">${STAFF_MODE ? 'Your password' : 'Main admin password'}</label><input id="ap" type="password" autocomplete="current-password" required></div>
       <label class="ck"><input type="checkbox" id="keep" checked><span>Keep me signed in on this device for 2 weeks</span></label>
       <p class="formerr" role="alert">${esc(msg)}</p><button class="btn" type="submit">Log in</button></form>
+      <p style="font-size:14px"><button type="button" class="linkbtn" id="mode">${STAFF_MODE ? 'Log in with the main admin password' : 'Team member? Log in with your email'}</button></p>
       <p style="font-size:14px"><a href="/">Go to the website</a></p></div></main>`;
-    $('#ap').focus();
+    ($('#ae') || $('#ap')).focus();
+    $('#mode').onclick = () => { STAFF_MODE = !STAFF_MODE; try { localStorage.setItem('fr-kb-admin-mode', STAFF_MODE ? 'team' : 'owner'); } catch (e) {} login(); };
     $('#lf').onsubmit = async (e) => {
-      e.preventDefault(); const b = $('button', e.target); b.disabled = true;
-      try { const keep = $('#keep').checked; const d = await API.call('/admin/login', { method: 'POST', body: { password: $('#ap').value, remember: keep } }); st.set('fr-kb-admin', d.token, keep); dash(); }
+      e.preventDefault(); const b = $('button[type=submit]', e.target); b.disabled = true;
+      try { const keep = $('#keep').checked; const d = await API.call('/admin/login', { method: 'POST', body: { email: $('#ae')?.value || '', password: $('#ap').value, remember: keep } }); st.set('fr-kb-admin', d.token, keep); dash(); }
       catch (x) { $('.formerr').textContent = x.message; b.disabled = false; }
     };
   }
+  const TABS = [['customers', 'Customers', () => can('cv')], ['chatbot', 'ChatBot', () => can('bv')], ['guides', 'Guides', () => can('gv')], ['settings', 'Settings', () => can('st')], ['team', 'Team', () => ME?.owner]];
   async function dash() {
-    root.innerHTML = `<header class="bar"><div class="wrap">${LOGO}<span class="tag">Admin</span>
-      <nav class="tabsnav"><button type="button" data-t="customers">Customers</button><button type="button" data-t="chatbot">ChatBot</button><button type="button" data-t="guides">Guides</button><button type="button" data-t="settings">Settings</button></nav>
-      <div class="right"><a class="mini" href="/help" target="_blank" rel="noopener">Customer site ↗</a><button type="button" class="mini" id="lo">Log out</button></div></div></header>
+    root.innerHTML = `<header class="bar"><div class="wrap">${LOGO}<span class="tag">Admin</span><nav class="tabsnav"></nav>
+      <div class="right"><a class="mini" href="/help" target="_blank" rel="noopener">Customer site ↗</a><span id="mebtn"></span><button type="button" class="mini" id="lo">Log out</button></div></div></header>
       <main class="wrap adm"><p class="muted">Loading…</p></main>`;
-    $('#lo').onclick = () => { st.set('fr-kb-admin', null); login(); };
-    $$('[data-t]').forEach((b) => (b.onclick = () => { TAB = b.dataset.t; render(); }));
-    try { await load(); render(); } catch (x) { $('.adm').innerHTML = `<p class="banner bad">${esc(x.message)}</p>`; }
+    $('#lo').onclick = () => { st.set('fr-kb-admin', null); ME = null; login(); };
+    try {
+      ME = await API.call('/admin/me');
+      const tabs = TABS.filter(([, , ok]) => ok());
+      $('.tabsnav').innerHTML = tabs.map(([k, n]) => `<button type="button" data-t="${k}">${n}</button>`).join('');
+      if (!tabs.some(([k]) => k === TAB)) TAB = tabs[0]?.[0] || '';
+      if (!ME.owner) { $('#mebtn').innerHTML = `<button type="button" class="mini" id="me" title="${esc(ME.email)}">${esc(ME.name)} · My account</button>`; $('#me').onclick = myAccount; }
+      $$('[data-t]').forEach((b) => (b.onclick = () => { TAB = b.dataset.t; render(); }));
+      await load(); render();
+    } catch (x) { $('.adm').innerHTML = `<p class="banner bad">${esc(x.message)}</p>`; }
   }
   async function load() {
-    const [u, s, k] = await Promise.all([API.call('/admin/users'), API.call('/admin/settings'), API.call('/admin/stats')]);
-    USERS = u.users; SETTINGS = s; STATS = k.stats || {};
+    const [u, s, k, tm] = await Promise.all([can('cv') || can('bv') ? API.call('/admin/users') : { users: [] }, API.call('/admin/settings'), can('gv') ? API.call('/admin/stats') : { stats: {} }, ME?.owner ? API.call('/admin/team') : { team: [] }]);
+    USERS = u.users; SETTINGS = s; STATS = k.stats || {}; TEAM = tm.team || [];
   }
   function render() {
     if (!SETTINGS) { $$('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB)); return; } // still loading; the tab opens once data arrives
     $$('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB));
-    ({ customers, chatbot, guides, settings })[TAB]();
+    if (!TAB) { $('.adm').innerHTML = '<div class="panel empty"><h2>No access yet</h2><p>The main admin hasn\'t given you access to any part of the admin panel. Ask them to add it.</p></div>'; return; }
+    ({ customers, chatbot, guides, settings, team })[TAB]();
   }
 
   /* ---------- customers ---------- */
@@ -73,14 +87,14 @@
     const online = USERS.filter((u) => u.online).length;
     const list = USERS.filter((u) => (SHOW === 'all' || (SHOW === 'online' && u.online) || (SHOW === 'confirmed' && u.verified && u.active) || (SHOW === 'waiting' && !u.verified) || (SHOW === 'off' && !u.active))
       && (!FILTER || `${u.name} ${u.email} ${u.company} ${u.phone}`.toLowerCase().includes(FILTER)));
-    $('.adm').innerHTML = `<div class="head"><div><h1>Customers</h1><p class="muted">People who signed up to the knowledge base.</p></div><button type="button" class="btn" id="add">＋ Add a customer</button></div>
-      ${!SETTINGS.mail.connected ? '<p class="banner warn"><b>Email sending is not connected.</b> New customers can\'t receive their confirmation link yet. Confirm them by hand below, or connect email in <button type="button" class="linkbtn" id="gos">Settings</button>.</p>' : ''}
+    $('.adm').innerHTML = `<div class="head"><div><h1>Customers</h1><p class="muted">People who signed up to the knowledge base.</p></div>${can('ce') ? '<button type="button" class="btn" id="add">＋ Add a customer</button>' : ''}</div>
+      ${!SETTINGS.mail.connected ? `<p class="banner warn"><b>Email sending is not connected.</b> New customers can't receive their confirmation link yet. Confirm them by hand below${can('st') ? ', or connect email in <button type="button" class="linkbtn" id="gos">Settings</button>' : ''}.</p>` : ''}
       <div class="statgrid"><div><b>${online}</b><span><i class="dot on"></i>signed in now</span></div><div><b>${USERS.length}</b><span>customers</span></div><div><b>${confirmed}</b><span>email confirmed</span></div><div><b>${waiting}</b><span>waiting for confirmation</span></div><div><b>${active}</b><span>active in the last 7 days</span></div></div>
       <div class="filters"><div class="field"><label for="flt">Search</label><input id="flt" placeholder="Name, email, company or phone" value="${esc(FILTER)}"></div>
         <div class="chips">${[['all', 'All'], ['online', 'Online now'], ['confirmed', 'Confirmed'], ['waiting', 'Waiting'], ['off', 'Switched off']].map(([k, t]) => `<button type="button" data-s="${k}" class="${SHOW === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       ${USERS.length ? `<div class="tblwrap"><table><thead><tr><th>Customer</th><th>Company · mobile</th><th>Status</th> <th>Signed up</th><th>Last active</th><th class="num">Sign-ins</th><th class="num">Guides opened</th><th></th></tr></thead><tbody>
         ${list.map(row).join('') || '<tr><td colspan="8" class="empty">No customers match.</td></tr>'}</tbody></table></div>` : '<div class="panel empty"><h2>No customers yet</h2><p>Share the website link. People who sign up and confirm their email appear here.</p></div>'}`;
-    $('#add').onclick = addCustomer;
+    const ad = $('#add'); if (ad) ad.onclick = addCustomer;
     const g = $('#gos'); if (g) g.onclick = () => { TAB = 'settings'; render(); };
     const f = $('#flt'); f.oninput = () => { FILTER = f.value.toLowerCase().trim(); const p = f.selectionStart; customers(); const n = $('#flt'); n.focus(); n.setSelectionRange(p, p); };
     $$('[data-s]').forEach((b) => (b.onclick = () => { SHOW = b.dataset.s; customers(); }));
@@ -91,8 +105,8 @@
     return `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${esc(u.company || '–')}<small>${esc(u.phone || '')}</small></td><td>${status}</td>
       <td>${fmt(u.createdAt)}</td><td>${u.online ? '<span class="live"><i class="dot on"></i>Online now</span>' : ago(u.lastSeen)}</td>
       <td class="num">${u.signins ? `<button type="button" class="linkbtn" data-a="logins" data-id="${u.id}" title="Sign-in history">${u.signins}</button>` : '0'}</td><td class="num">${u.viewed}</td>
-      <td><div class="acts">${!u.verified ? `<button type="button" class="mini" data-a="verify" data-id="${u.id}">Confirm</button><button type="button" class="mini" data-a="resend" data-id="${u.id}">Resend email</button>` : `<button type="button" class="mini" data-a="reset" data-id="${u.id}">Send password link</button>`}
-      ${u.verified && u.signins ? `<button type="button" class="mini" data-a="signout" data-id="${u.id}">Sign out</button>` : ''}<button type="button" class="mini" data-a="toggle" data-id="${u.id}">${u.active ? 'Switch off' : 'Switch on'}</button><button type="button" class="mini danger" data-a="del" data-id="${u.id}">Delete</button></div></td></tr>`;
+      <td><div class="acts">${!can('ce') ? '' : !u.verified ? `<button type="button" class="mini" data-a="verify" data-id="${u.id}">Confirm</button><button type="button" class="mini" data-a="resend" data-id="${u.id}">Resend email</button>` : `<button type="button" class="mini" data-a="reset" data-id="${u.id}">Send password link</button>`}
+      ${can('ce') && u.verified && u.signins ? `<button type="button" class="mini" data-a="signout" data-id="${u.id}">Sign out</button>` : ''}${can('ce') ? `<button type="button" class="mini" data-a="toggle" data-id="${u.id}">${u.active ? 'Switch off' : 'Switch on'}</button>` : ''}${can('cd') ? `<button type="button" class="mini danger" data-a="del" data-id="${u.id}">Delete</button>` : ''}</div></td></tr>`;
   }
   async function act(a, id) {
     const u = USERS.find((x) => x.id === id); if (!u) return;
@@ -144,8 +158,8 @@
     const menu = USERS.reduce((a, u) => a + (u.bot?.menuToday || 0), 0);
     const list = people.filter((u) => !BOTF || `${u.name} ${u.email} ${u.company}`.toLowerCase().includes(BOTF));
     $('.adm').innerHTML = `<div class="head"><div><h1>ChatBot</h1><p class="muted">You set up each customer's ChatBot here with their Fleetroot API key. In <b>Edit setup</b> you can also let a customer add or change their own key. Menu buttons are free; typed questions use AI.</p></div></div>
-      ${!bs.enabled ? '<p class="banner warn"><b>The ChatBot is switched off for everyone.</b> Switch it on in <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
-      ${!ai.sharedKey ? '<p class="banner warn"><b>No shared AI key yet.</b> Customers can use the menu buttons, and typed questions work only for customers who add their own Claude key. See <button type="button" class="linkbtn" data-go="settings">Settings</button>.</p>' : ''}
+      ${!bs.enabled ? `<p class="banner warn"><b>The ChatBot is switched off for everyone.</b> ${can('st') ? 'Switch it on in <button type="button" class="linkbtn" data-go="settings">Settings</button>.' : 'The main admin can switch it on in Settings.'}</p>` : ''}
+      ${!ai.sharedKey ? `<p class="banner warn"><b>No shared AI key yet.</b> Customers can use the menu buttons, and typed questions work only for customers who add their own Claude key.${can('st') ? ' See <button type="button" class="linkbtn" data-go="settings">Settings</button>.' : ''}</p>` : ''}
       <div class="statgrid"><div><b>${set.length}</b><span>set up of ${people.length} customers</span></div><div><b>${today}</b><span>AI questions today</span></div><div><b>${menu}</b><span>menu reports today</span></div><div><b>${bs.dailyLimit ?? 20}</b><span>default AI questions a day</span></div></div>
       <div class="filters"><div class="field"><label for="bflt">Search</label><input id="bflt" placeholder="Name, email or company" value="${esc(BOTF)}"></div></div>
       <div class="tblwrap"><table><thead><tr><th>Customer</th><th>Connection</th><th>ChatBot</th><th>AI questions a day</th><th>Used today</th><th>Last used</th><th></th></tr></thead><tbody>
@@ -164,11 +178,11 @@
     const who = `<small>${b.selfSetup ? 'Customer can add their own key' : 'Only admin sets the key'}</small>`;
     const lim = b.ownAi ? '<small>Own key: up to 300</small>' : '';
     return `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${conn}${who}</td>
-      <td><label class="toggle" title="ChatBot on or off for this customer"><input type="checkbox" data-bon="${u.id}" ${b.off ? '' : 'checked'} aria-label="ChatBot for ${esc(u.name)}"></label></td>
-      <td><input class="limin" type="number" min="0" max="1000" inputmode="numeric" data-lim="${u.id}" value="${b.limitCustom ? b.limit : ''}" placeholder="${(SETTINGS.bot || {}).dailyLimit ?? 20} (default)" aria-label="Daily AI questions for ${esc(u.name)}">${lim}</td>
+      <td><label class="toggle" title="ChatBot on or off for this customer"><input type="checkbox" data-bon="${u.id}" ${b.off ? '' : 'checked'} ${can('be') ? '' : 'disabled'} aria-label="ChatBot for ${esc(u.name)}"></label></td>
+      <td><input class="limin" type="number" min="0" max="1000" inputmode="numeric" data-lim="${u.id}" ${can('be') ? '' : 'disabled'} value="${b.limitCustom ? b.limit : ''}" placeholder="${(SETTINGS.bot || {}).dailyLimit ?? 20} (default)" aria-label="Daily AI questions for ${esc(u.name)}">${lim}</td>
       <td class="num">${b.usedToday || 0} AI${b.ownUsedToday ? ` + ${b.ownUsedToday} own` : ''}<small>${b.menuToday || 0} menu</small></td>
       <td>${b.lastUsed ? ago(b.lastUsed) : '–'}</td>
-      <td><div class="acts"><button type="button" class="mini ${b.configured ? '' : 'pri'}" data-b="setup" data-id="${u.id}">${b.configured ? 'Edit setup' : 'Set up'}</button><button type="button" class="mini" data-b="chats" data-id="${u.id}">View chats</button>${b.configured ? `<button type="button" class="mini danger" data-b="reset" data-id="${u.id}">Reset keys</button>` : ''}</div></td></tr>`;
+      <td><div class="acts">${can('be') ? `<button type="button" class="mini ${b.configured ? '' : 'pri'}" data-b="setup" data-id="${u.id}">${b.configured ? 'Edit setup' : 'Set up'}</button>` : ''}<button type="button" class="mini" data-b="chats" data-id="${u.id}">View chats</button>${can('be') && b.configured ? `<button type="button" class="mini danger" data-b="reset" data-id="${u.id}">Reset keys</button>` : ''}</div></td></tr>`;
   }
   async function botPatch(id, body, msg, input) {
     try { await API.call('/admin/users/' + id, { method: 'PATCH', body }); toast(msg); await load(); chatbot(); }
@@ -242,6 +256,120 @@
       <div class="tblwrap"><table><thead><tr><th>Guide</th><th>Module</th><th class="num">Opened by</th><th class="num">Helpful</th><th class="num">Not helpful</th><th>Helpful rate</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td><b>${esc(r.t.t.en)}</b><small>${r.t.demo ? 'Animated guide' : 'Steps only'}</small></td><td>${esc(mods[r.t.module])}</td><td class="num">${r.views}</td><td class="num">${r.yes}</td><td class="num">${r.no}</td>
         <td>${r.pct == null ? '<span class="muted">No votes</span>' : `<div style="display:flex;gap:8px;align-items:center"><span class="bar2"><i style="width:${r.pct}%"></i></span><span class="num">${r.pct}%</span></div>`}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  /* ---------- team (main admin only) ---------- */
+  const ACCESS = [
+    ['Customers', [['cv', 'See customers', 'List, search and sign-in history'], ['ce', 'Add and edit customers', 'Add, confirm, password links, sign out, switch on or off'], ['cd', 'Delete customers', '']]],
+    ['ChatBot', [['bv', 'See ChatBot use and chats', ''], ['be', 'Set up and change the ChatBot', 'API keys, on or off, daily limits']]],
+    ['Guides', [['gv', 'See guide statistics', '']]],
+    ['Settings', [['st', 'Change settings', 'Sign-up, modules, ChatBot defaults, email']]],
+  ];
+  const PRESETS = [['Viewer', ['cv', 'bv', 'gv']], ['Support', ['cv', 'ce', 'bv', 'gv']], ['Manager', ['cv', 'ce', 'cd', 'bv', 'be', 'gv']], ['Full access', ['cv', 'ce', 'cd', 'bv', 'be', 'gv', 'st']]];
+  const accessText = (p) => {
+    const parts = [];
+    if (p.cd) parts.push('Customers (full)'); else if (p.ce) parts.push('Customers (edit)'); else if (p.cv) parts.push('Customers (view)');
+    if (p.be) parts.push('ChatBot (edit)'); else if (p.bv) parts.push('ChatBot (view)');
+    if (p.gv) parts.push('Guides'); if (p.st) parts.push('Settings');
+    return parts.join(' · ') || 'No access';
+  };
+  const genPw = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const a = new Uint32Array(12); crypto.getRandomValues(a); return [...a].map((n) => c[n % c.length]).join(''); };
+  function team() {
+    $('.adm').innerHTML = `<div class="head"><div><h1>Team</h1><p class="muted">People who can log in to this admin panel with their own email and password. You choose what each one can see and change. Only you can manage the team.</p></div><button type="button" class="btn" id="addm">＋ Add a team member</button></div>
+      ${TEAM.length ? `<div class="tblwrap"><table><thead><tr><th>Team member</th><th>Access</th><th>Status</th><th>Added</th><th>Last active</th><th class="num">Log-ins</th><th></th></tr></thead><tbody>
+      ${TEAM.map((s) => `<tr><td><b>${esc(s.name)}</b><small>${esc(s.email)}</small></td><td>${esc(accessText(s.perms))}</td>
+        <td>${s.active ? '<span class="pill ok">Active</span>' : '<span class="pill off">Switched off</span>'}</td><td>${fmt(s.createdAt)}</td>
+        <td>${s.online && s.active ? '<span class="live"><i class="dot on"></i>Online now</span>' : ago(s.lastSeen)}</td><td class="num">${s.logins}</td>
+        <td><div class="acts"><button type="button" class="mini" data-m="edit" data-id="${s.id}">Edit access</button><button type="button" class="mini" data-m="pw" data-id="${s.id}">New password</button>
+        ${s.active && s.logins ? `<button type="button" class="mini" data-m="out" data-id="${s.id}">Sign out</button>` : ''}<button type="button" class="mini" data-m="toggle" data-id="${s.id}">${s.active ? 'Switch off' : 'Switch on'}</button><button type="button" class="mini danger" data-m="del" data-id="${s.id}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="panel empty"><h2>No team members yet</h2><p>Add a colleague and choose what they can do. They log in at this page with <b>Team member? Log in with your email</b>.</p></div>'}
+      <section class="panel"><h2>How team members log in</h2><div class="setup"><ol>
+        <li>Add them here with their email and a password, and tick what they can do.</li>
+        <li>Send them the admin link and their password yourself (email sending isn't used for this).</li>
+        <li>On the log-in page they click <b>Team member? Log in with your email</b>.</li>
+        <li>They can change their password from <b>My account</b> at the top of the page.</li></ol></div></section>`;
+    $('#addm').onclick = () => memberForm();
+    $$('[data-m]').forEach((b) => (b.onclick = () => memberAct(b.dataset.m, b.dataset.id)));
+  }
+  function accessBoxes(perms = {}) {
+    return `<div class="field"><label>Access</label><div class="chips" id="presets">${PRESETS.map(([n], i) => `<button type="button" data-p="${i}">${n}</button>`).join('')}</div></div>
+      <div class="acc">${ACCESS.map(([g, items]) => `<fieldset class="bs-prods"><legend>${g}</legend>${items.map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-k="${k}" ${perms[k] ? 'checked' : ''}><span>${n}${d ? `<small>${d}</small>` : ''}</span></label>`).join('')}</fieldset>`).join('')}</div>`;
+  }
+  function wireAccess(m) {
+    const boxes = $$('[data-k]', m), get = (k) => boxes.find((b) => b.dataset.k === k);
+    const sync = () => { // editing or deleting needs seeing
+      if (get('ce').checked || get('cd').checked) { get('cv').checked = true; get('cv').disabled = true; } else get('cv').disabled = false;
+      if (get('be').checked) { get('bv').checked = true; get('bv').disabled = true; } else get('bv').disabled = false;
+      const on = boxes.filter((b) => b.checked).map((b) => b.dataset.k).sort().join();
+      $$('[data-p]', m).forEach((b) => b.classList.toggle('on', PRESETS[b.dataset.p][1].slice().sort().join() === on));
+    };
+    boxes.forEach((b) => (b.onchange = sync));
+    $$('[data-p]', m).forEach((b) => (b.onclick = () => { const set = PRESETS[b.dataset.p][1]; boxes.forEach((x) => (x.checked = set.includes(x.dataset.k))); sync(); }));
+    sync();
+    return () => Object.fromEntries(boxes.map((b) => [b.dataset.k, b.checked]));
+  }
+  function memberForm(s) {
+    const edit = !!s;
+    modal(`<h2>${edit ? 'Edit access' : 'Add a team member'}</h2>${edit ? `<p class="muted" style="font-size:14px">${esc(s.email)}. Changes apply straight away.</p>` : ''}
+      <form id="mf" class="bsf" novalidate><div class="field"><label for="m-name">Full name</label><input id="m-name" required maxlength="60" value="${esc(s?.name || '')}"></div>
+      ${edit ? '' : `<div class="field"><label for="m-email">Email</label><input id="m-email" type="email" required maxlength="100" placeholder="name@fleetroot.com" autocomplete="off"></div>
+      <div class="field"><label for="m-pw">Password<span class="ar">at least 8 characters</span></label><div style="display:flex;gap:8px"><input id="m-pw" type="text" required maxlength="100" autocomplete="new-password" spellcheck="false" style="flex:1"><button type="button" class="mini" id="m-gen">Generate</button></div></div>`}
+      ${accessBoxes(s?.perms || { cv: true, bv: true, gv: true })}
+      <p class="err" role="alert"></p><div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">${edit ? 'Save' : 'Add team member'}</button></div></form>`, (m, close) => {
+      m.querySelector('.modal').classList.add('wide');
+      const perms = wireAccess(m); $('#m-name', m).focus();
+      const g = $('#m-gen', m); if (g) g.onclick = () => { $('#m-pw', m).value = genPw(); };
+      $('#mf', m).onsubmit = async (e) => {
+        e.preventDefault(); const err = $('.err', m), btn = $('button[type=submit]', m); err.textContent = ''; btn.disabled = true;
+        try {
+          if (edit) { await API.call('/admin/team/' + s.id, { method: 'PATCH', body: { name: $('#m-name', m).value, perms: perms() } }); close(); toast('Access saved'); }
+          else {
+            const email = $('#m-email', m).value.trim(), pw = $('#m-pw', m).value;
+            await API.call('/admin/team', { method: 'POST', body: { name: $('#m-name', m).value, email, password: pw, perms: perms() } });
+            close(); showLogin($('#m-name', m).value, email, pw);
+          }
+          await load(); team();
+        } catch (x) { err.textContent = x.message; btn.disabled = false; }
+      };
+    });
+  }
+  function showLogin(name, email, pw) {
+    const link = location.origin + location.pathname;
+    modal(`<h2>Send ${esc(name)} their log-in</h2><p class="muted" style="font-size:14px">Copy this and send it to them yourself. The password is not shown again.</p>
+      <pre id="lt" style="white-space:pre-wrap;background:var(--sunk);border-radius:10px;padding:12px 14px;font-size:13.5px;margin:0">Admin panel: ${esc(link)}\nClick "Team member? Log in with your email"\nEmail: ${esc(email)}\nPassword: ${esc(pw)}</pre>
+      <div class="mrow"><button type="button" class="btn ghost" id="cp">Copy</button><button type="button" class="btn" data-close>Done</button></div>`, (m) => {
+      $('#cp', m).onclick = async () => { try { await navigator.clipboard.writeText($('#lt', m).textContent); toast('Copied'); } catch (e) { toast('Select the text and copy it', true); } };
+    });
+  }
+  async function memberAct(a, id) {
+    const s = TEAM.find((x) => x.id === id); if (!s) return;
+    try {
+      if (a === 'edit') return memberForm(s);
+      if (a === 'pw') {
+        return modal(`<h2>New password</h2><p class="muted" style="font-size:14px">For <b>${esc(s.name)}</b>. They are signed out everywhere and log in with the new password.</p>
+          <form id="pf" class="bsf"><div class="field"><label for="p-pw">New password<span class="ar">at least 8 characters</span></label><div style="display:flex;gap:8px"><input id="p-pw" type="text" required maxlength="100" autocomplete="new-password" spellcheck="false" style="flex:1"><button type="button" class="mini" id="p-gen">Generate</button></div></div>
+          <p class="err" role="alert"></p><div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">Set password</button></div></form>`, (m, close) => {
+          $('#p-gen', m).onclick = () => { $('#p-pw', m).value = genPw(); };
+          $('#pf', m).onsubmit = async (e) => { e.preventDefault(); const pw = $('#p-pw', m).value;
+            try { await API.call('/admin/team/' + id, { method: 'PATCH', body: { password: pw } }); close(); showLogin(s.name, s.email, pw); await load(); team(); } catch (x) { $('.err', m).textContent = x.message; } };
+        });
+      }
+      if (a === 'out') { if (!(await confirmBox('Sign this team member out?', `<b>${esc(s.name)}</b> is signed out of the admin panel on every device. They can log in again.`, 'Sign out'))) return; await API.call('/admin/team/' + id, { method: 'PATCH', body: { signOut: true } }); toast('Signed out'); }
+      if (a === 'toggle') { await API.call('/admin/team/' + id, { method: 'PATCH', body: { active: !s.active } }); toast(s.active ? `${s.name} can no longer log in` : `${s.name} can log in again`); }
+      if (a === 'del') { if (!(await confirmBox('Delete this team member?', `<b>${esc(s.name)}</b> (${esc(s.email)}) loses access to the admin panel straight away.`, 'Delete', true))) return; await API.call('/admin/team/' + id, { method: 'DELETE' }); toast('Team member deleted'); }
+      await load(); team();
+    } catch (x) { toast(x.message, true); }
+  }
+  // a team member changes their own password
+  function myAccount() {
+    modal(`<h2>My account</h2><p class="muted" style="font-size:14px">${esc(ME.name)} · ${esc(ME.email)}<br>Your access: ${esc(accessText(ME.perms))}. Ask the main admin to change it.</p>
+      <form id="mpf" class="bsf"><div class="field"><label for="mp-cur">Current password</label><input id="mp-cur" type="password" required autocomplete="current-password"></div>
+      <div class="field"><label for="mp-new">New password<span class="ar">at least 8 characters</span></label><input id="mp-new" type="password" required autocomplete="new-password"></div>
+      <p class="err" role="alert"></p><div class="mrow"><button type="button" class="btn ghost" data-close>Close</button><button class="btn" type="submit">Change password</button></div></form>`, (m, close) => {
+      $('#mpf', m).onsubmit = async (e) => { e.preventDefault();
+        try { const d = await API.call('/admin/me/password', { method: 'POST', body: { password: $('#mp-cur', m).value, newPassword: $('#mp-new', m).value } }); st.set('fr-kb-admin', d.token, true); close(); toast('Password changed. You are signed out on other devices.'); }
+        catch (x) { $('.err', m).textContent = x.message; } };
+    });
   }
 
   /* ---------- settings ---------- */

@@ -1,6 +1,6 @@
 /* Preview mode: a stand-in for the Netlify API that runs in the browser.
    Accounts and stats are kept in localStorage; "emails" appear in a demo inbox.
-   Admin password in preview: admin123 */
+   Admin password in preview: admin123. Team members are kept in db.staff. */
 (function () {
   const KEY = 'fr-kb-preview-db';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } };
@@ -85,9 +85,59 @@
       if (body.event === 'yes' || body.event === 'no') { u.votes = u.votes || {}; if (u.votes[k] !== body.event) { db.stats[k][body.event]++; u.votes[k] = body.event; } }
       commit(); return res(200, { ok: true });
     }
-    if (path === '/admin/login') return body.password === 'admin123' ? res(200, { token: 'admin' }) : res(401, { error: 'Wrong admin password. In this preview it is admin123.' });
+    if (path === '/admin/login') {
+      const em = clean(body.email, 100).toLowerCase();
+      if (em) { const sm = Object.values(db.staff || {}).find((x) => x.email === em);
+        if (!sm || sm.pw !== body.password) return res(401, { error: 'Wrong email or password.' });
+        if (sm.active === false) return res(403, { error: 'Your admin access is switched off. Ask the main admin.' });
+        sm.lastLogin = sm.lastSeen = now(); sm.logins = (sm.logins || 0) + 1; commit(); return res(200, { token: 'staff:' + sm.id + ':' + (sm.sv || 0) }); }
+      return body.password === 'admin123' ? res(200, { token: 'admin' }) : res(401, { error: 'Wrong admin password. In this preview it is admin123.' });
+    }
     if (path.startsWith('/admin/')) {
-      if (auth !== 'admin') return res(401, { error: 'Admin login needed.' });
+      let who = null;
+      if (String(auth || '').startsWith('staff:')) { const [, sid, sv] = auth.split(':'); who = (db.staff || {})[sid];
+        if (!who || who.active === false || +sv !== (who.sv || 0)) return res(401, { error: 'Admin login needed.' }); who.lastSeen = now(); commit(); }
+      else if (auth !== 'admin') return res(401, { error: 'Admin login needed.' });
+      const PK = ['cv', 'ce', 'cd', 'bv', 'be', 'gv', 'st'];
+      const norm = (p = {}) => { const o = Object.fromEntries(PK.map((k) => [k, !!p[k]])); if (o.ce || o.cd) o.cv = true; if (o.be) o.bv = true; return o; };
+      const perms = who ? norm(who.perms) : Object.fromEntries(PK.map((k) => [k, true]));
+      const deny = () => res(403, { error: "You don't have access to this. Ask the main admin." });
+      const pubS = (x) => ({ id: x.id, name: x.name, email: x.email, perms: norm(x.perms), active: x.active !== false, createdAt: x.createdAt, lastLogin: x.lastLogin || null, lastSeen: x.lastSeen || null, logins: x.logins || 0, online: !!x.lastSeen && Date.now() - new Date(x.lastSeen) < 180000 });
+      if (path === '/admin/me') return res(200, { owner: !who, name: who ? who.name : 'Main admin', email: who ? who.email : '', perms });
+      if (path === '/admin/me/password') {
+        if (!who) return res(400, { error: 'The main admin password is set in Netlify (ADMIN_PASSWORD).' });
+        if (body.password !== who.pw) return res(400, { error: 'Your current password is not right.' });
+        if (String(body.newPassword || '').length < 8) return res(400, { error: 'Use at least 8 characters for your password.' });
+        who.pw = body.newPassword; who.sv = (who.sv || 0) + 1; commit(); return res(200, { ok: true, token: 'staff:' + who.id + ':' + who.sv });
+      }
+      if (path === '/admin/team' || path.startsWith('/admin/team/')) {
+        if (who) return deny(); db.staff = db.staff || {};
+        if (path === '/admin/team' && method === 'GET') return res(200, { team: Object.values(db.staff).map(pubS).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) });
+        if (path === '/admin/team' && method === 'POST') {
+          const name = clean(body.name, 60), email = clean(body.email, 100).toLowerCase();
+          if (!name) return res(400, { error: 'Enter their name.' }); if (!EMAIL_RE.test(email)) return res(400, { error: 'Enter a valid email address.' });
+          if (String(body.password || '').length < 8) return res(400, { error: 'Use at least 8 characters for the password.' });
+          const id = 's' + idOf(email).slice(1); if (db.staff[id]) return res(409, { error: 'There is already a team member with this email.' });
+          db.staff[id] = { id, name, email, pw: body.password, perms: norm(body.perms), active: true, sv: 0, logins: 0, createdAt: now() }; commit(); return res(201, { member: pubS(db.staff[id]) });
+        }
+        const x = db.staff[path.split('/')[3]]; if (!x) return res(404, { error: 'Team member not found.' });
+        if (method === 'PATCH') {
+          if (body.name !== undefined) x.name = clean(body.name, 60) || x.name; if (body.perms) x.perms = norm(body.perms);
+          if (body.active !== undefined) { x.active = !!body.active; if (!x.active) x.sv = (x.sv || 0) + 1; }
+          if (body.password !== undefined) { if (String(body.password).length < 8) return res(400, { error: 'Use at least 8 characters for the password.' }); x.pw = body.password; x.sv = (x.sv || 0) + 1; }
+          if (body.signOut) x.sv = (x.sv || 0) + 1; commit(); return res(200, { member: pubS(x) });
+        }
+        if (method === 'DELETE') { delete db.staff[x.id]; commit(); return res(200, { ok: true }); }
+      }
+      { const um = path.match(/^\/admin\/users\/[^/]+(\/[a-z-]+)?$/); let need = null;
+        if (path === '/admin/users' && method === 'GET') need = perms.cv || perms.bv ? null : 'cv';
+        else if (path === '/admin/users' && method === 'POST') need = 'ce';
+        else if (path === '/admin/settings' && method !== 'GET') need = 'st';
+        else if (path === '/admin/test-mail') need = 'st'; else if (path === '/admin/stats') need = 'gv'; else if (path === '/admin/bot/usage') need = 'bv';
+        else if (um) { const sub = um[1] || ''; const bk = ['botOff', 'botSelf', 'botLimit', 'resetBot'], ks = Object.keys(body || {});
+          if (sub === '/chats' || sub === '/chat') need = 'bv'; else if (sub === '/logins') need = 'cv'; else if (sub === '/bot') need = 'be'; else if (sub) need = 'ce';
+          else if (method === 'DELETE') need = 'cd'; else if (method === 'PATCH') { if (ks.some((k) => bk.includes(k)) && !perms.be) need = 'be'; else if (ks.some((k) => !bk.includes(k))) need = 'ce'; } }
+        if (need && !perms[need]) return deny(); }
       const mailInfo = { connected: true, provider: 'Demo inbox (preview)', from: 'noreply@fleetroot.example' };
       if (path === '/admin/users' && method === 'GET') return res(200, { users: Object.values(db.users).map((u) => ({ ...pub(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
       if (path === '/admin/settings') {
