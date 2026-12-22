@@ -211,7 +211,7 @@ export function botApi(ctx) {
 
 // ---------------------------------------------------------------- the background worker
 let KB_CACHE = null;
-async function loadKB(origin, fetchImpl) {
+export async function loadKB(origin, fetchImpl) {
   if (KB_CACHE && Date.now() - KB_CACHE.t < 3600_000) return KB_CACHE.kb;
   const code = await (await (fetchImpl || fetch)(`${origin}/js/kb-content.js`)).text();
   const sandbox = { window: {} }; vm.runInNewContext(code, sandbox, { timeout: 2000 });

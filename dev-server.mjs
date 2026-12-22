@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHandler } from './netlify/lib/handler.mjs';
 import { runJob } from './netlify/lib/bot-server.mjs';
+import { createMcpHandler, runMcpJob } from './netlify/lib/mcp.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(root, 'public');
@@ -31,14 +32,20 @@ const handler = createHandler({
   getStore: fileStore, env: () => process.env, fleetrootFetch,
   startJob: async (id, sig) => { setTimeout(() => runJob({ getStore: fileStore, env: () => process.env, jobId: id, sig, origin: `http://localhost:${PORT}`, fleetrootFetch }).catch(console.error), 10); },
 });
+// Claude / ChatGPT connector (MCP + OAuth)
+const mcp = createMcpHandler({
+  getStore: fileStore, env: () => process.env, fleetrootFetch,
+  startJob: async (id, sig) => { setTimeout(() => runMcpJob({ getStore: fileStore, env: () => process.env, jobId: id, sig, origin: `http://localhost:${PORT}`, fleetrootFetch }).catch(console.error), 10); },
+});
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  if (url.pathname.startsWith('/api/')) {
+  const isMcp = url.pathname === '/mcp' || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth') || url.pathname.startsWith('/.well-known/openid');
+  if (url.pathname.startsWith('/api/') || isMcp) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
-    const r = await handler(new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }));
+    const r = await (isMcp ? mcp : handler)(new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }));
     res.writeHead(r.status, Object.fromEntries(r.headers));
     res.end(Buffer.from(await r.arrayBuffer()));
     return;

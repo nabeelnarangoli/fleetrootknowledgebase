@@ -171,7 +171,7 @@
           <label class="toggle" title="Show or hide the Arabic text"><input type="checkbox" id="artog" ${AR() ? 'checked' : ''}><span class="lbl">العربية</span></label>
           <div class="menuwrap"><button type="button" class="avatar" id="me" aria-label="Your account">${esc(initials)}</button>
           <div class="menu" hidden><div class="who"><b>${esc(ME.name)}</b><small>${esc(ME.email)}</small></div>
-          <button type="button" data-a="profile">Profile and password</button>${window.FRBot ? '<button type="button" data-a="bot" hidden>ChatBot settings</button>' : ''}<a href="https://track.fleetroot.com/" target="_blank" rel="noopener">Open Fleetroot ↗</a><button type="button" data-a="out">Sign out</button></div></div>
+          <button type="button" data-a="profile">Profile and password</button><button type="button" data-a="ai">Claude and ChatGPT</button>${window.FRBot ? '<button type="button" data-a="bot" hidden>ChatBot settings</button>' : ''}<a href="https://track.fleetroot.com/" target="_blank" rel="noopener">Open Fleetroot ↗</a><button type="button" data-a="out">Sign out</button></div></div>
         </div></div></header>
       <div class="shell"><aside class="rail" id="rail"></aside><main class="main" id="main"></main></div>`;
     $('#artog').onchange = (e) => { store.set('fr-kb-ar', e.target.checked ? '1' : '0'); document.body.classList.toggle('noar', !e.target.checked); player && player.refresh(); };
@@ -179,7 +179,7 @@
     const menu = $('.menu');
     $('#me').onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; };
     document.addEventListener('click', (e) => { if (!e.target.closest('.menuwrap')) menu.hidden = true; if (!e.target.closest('.search')) $('.results').hidden = true; });
-    $$('.menu [data-a]').forEach((b) => (b.onclick = () => { menu.hidden = true; const a = b.dataset.a; a === 'out' ? signOut() : a === 'bot' ? window.FRBot.open('settings') : profile(); }));
+    $$('.menu [data-a]').forEach((b) => (b.onclick = () => { menu.hidden = true; const a = b.dataset.a; a === 'out' ? signOut() : a === 'bot' ? window.FRBot.open('settings') : a === 'ai' ? aiApps() : profile(); }));
     $('#navbtn').onclick = () => $('#rail').classList.toggle('open');
     wireSearch();
     rail();
@@ -355,6 +355,27 @@
     m.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
     document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
     ready && ready(m, close);
+  }
+  // Fleetroot connector for the customer's own Claude or ChatGPT
+  function aiApps() {
+    modal(`<h2>Use Fleetroot in Claude or ChatGPT</h2><div id="aiw"><p class="muted">Loading…</p></div>`, async (m, close) => {
+      const box = $('#aiw', m);
+      const draw = async () => {
+        let d; try { d = await API.call('/bot/apps'); } catch (x) { box.innerHTML = `<p class="banner bad">${esc(x.message)}</p>`; return; }
+        const blocked = !d.enabled ? 'The Claude and ChatGPT connector is switched off at the moment.' : !d.allowed ? 'The connector is switched off for your account. Contact Fleetroot support.' : !d.configured ? 'Your account is not connected to Fleetroot data yet. Contact Fleetroot support (support@fleetroot.com) to set it up.' : '';
+        box.innerHTML = `<p class="muted" style="font-size:15px">Ask questions about your fleet in your own Claude or ChatGPT, for example <i>“Which vehicles idled more than 2 hours yesterday?”</i> The connection can only read your data; it can't change anything in Fleetroot.</p>
+          ${blocked ? `<p class="banner warn">${esc(blocked)}</p>` : `
+          <div class="field"><label for="ai-url">Connector address</label><div style="display:flex;gap:8px"><input id="ai-url" readonly value="${esc(d.url)}" style="flex:1"><button type="button" class="btn ghost sm" id="ai-cp">Copy</button></div></div>
+          <details open><summary style="cursor:pointer;font-weight:600">Claude</summary><ol class="aisteps"><li>In Claude, open <b>Customize → Connectors</b> and click <b>Add custom connector</b>.</li><li>Name it <b>Fleetroot</b>, paste the address above and click <b>Add</b>.</li><li>Click <b>Connect</b>, sign in with your Knowledge Base email and password, and click <b>Allow</b>.</li><li>In a chat, make sure Fleetroot is switched on in the tools menu, then ask your question.</li></ol></details>
+          <details><summary style="cursor:pointer;font-weight:600">ChatGPT (Business, Enterprise or Edu)</summary><ol class="aisteps"><li>Your ChatGPT workspace admin turns on <b>Developer mode</b> (<b>Settings → Apps → Advanced settings</b>).</li><li>Open <b>Settings → Apps → Create</b>, name it <b>Fleetroot</b>, paste the address and choose <b>OAuth</b>.</li><li>Sign in with your Knowledge Base email and password and click <b>Allow</b>.</li><li>In a chat, pick Fleetroot from the tools and ask your question.</li></ol></details>`}
+          <h3 style="font-size:16px;margin-top:6px">Connected apps</h3>
+          ${d.apps.length ? d.apps.map((a) => `<div class="appr"><span><b>${esc(a.app)}</b><small>Connected ${new Date(a.connected).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}${a.lastUsed ? ' · last used ' + new Date(a.lastUsed).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</small></span><button type="button" class="btn ghost sm" data-app="${esc(a.id)}">Disconnect</button></div>`).join('') : '<p class="muted" style="font-size:14px">None yet.</p>'}
+          <div class="mrow"><button type="button" class="btn" data-close>Done</button></div>`;
+        const cp = $('#ai-cp', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText($('#ai-url', box).value); toast('Copied'); } catch (x) { $('#ai-url', box).select(); } };
+        $$('[data-app]', box).forEach((b) => (b.onclick = async () => { try { await API.call('/bot/apps/' + b.dataset.app, { method: 'DELETE' }); toast('Disconnected'); draw(); } catch (x) { toast(x.message, true); } }));
+      };
+      draw();
+    });
   }
   function profile() {
     modal(`<h2>Profile and password</h2><form class="authform" id="pf">

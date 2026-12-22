@@ -1844,6 +1844,17 @@ window.KB = {
         D('ao-routeplanner', [565, 90, 1003, 118], 'Its **Package Type**: stops and drivers per plan.', '**Package Type**: التوقفات والسائقون لكل خطة.', L),
         D('as-utility', [539, 292, 1029, 407], '**White Label App**: your own brand.', '**White Label App**: علامتك التجارية.', L),
       ] }),
+
+    A('addons-ai-connector', S('Use Fleetroot in Claude or ChatGPT', 'استخدام Fleetroot في Claude أو ChatGPT'),
+      S('Connect your Fleetroot account to your own Claude or ChatGPT and ask questions about your fleet in plain words.', 'اربط حساب Fleetroot بـ Claude أو ChatGPT الخاص بك واسأل عن أسطولك بكلمات بسيطة.'), [
+      S('In this Knowledge Base, open your account menu (your initials, top right) and click **Claude and ChatGPT**. Copy the **Connector address**.', 'في قاعدة المعرفة هذه، افتح قائمة حسابك (أحرف اسمك أعلى اليمين) وانقر **Claude and ChatGPT**، ثم انسخ **Connector address**.'),
+      S('**Claude** (any plan): open **Customize → Connectors**, click **Add custom connector**, name it **Fleetroot**, paste the address and click **Add**.', '**Claude** (أي اشتراك): افتح **Customize → Connectors** وانقر **Add custom connector**، وسمِّه **Fleetroot**، والصق العنوان وانقر **Add**.'),
+      S('**ChatGPT** (Business, Enterprise or Edu): your workspace admin turns on **Developer mode**, then opens **Settings → Apps → Create**, names it **Fleetroot**, pastes the address and chooses **OAuth**.', '**ChatGPT** (Business أو Enterprise أو Edu): يفعّل مسؤول مساحة العمل **Developer mode**، ثم يفتح **Settings → Apps → Create** ويسمّيه **Fleetroot** ويلصق العنوان ويختار **OAuth**.'),
+      S('Click **Connect**. A Fleetroot page opens: sign in with your Knowledge Base email and password and click **Allow**.', 'انقر **Connect**. تفتح صفحة Fleetroot: سجّل الدخول ببريد وكلمة مرور قاعدة المعرفة وانقر **Allow**.'),
+      S('Ask questions in a new chat, for example: “Which vehicles idled more than 2 hours yesterday?” or “Make an Excel of last week’s trips for D 89862.” Excel files come as a download link that works for 24 hours.', 'اطرح أسئلتك في محادثة جديدة، مثل: “ما المركبات التي توقفت بالمحرك يعمل أكثر من ساعتين أمس؟” أو “اعمل ملف Excel لرحلات D 89862 الأسبوع الماضي.” تصل ملفات Excel كرابط تنزيل صالح 24 ساعة.'),
+      S('To disconnect, open **Claude and ChatGPT** in your account menu and click **Disconnect** next to the app.', 'لإلغاء الربط، افتح **Claude and ChatGPT** من قائمة حسابك وانقر **Disconnect** بجانب التطبيق.'),
+    ], { kw: 'claude chatgpt ai connector mcp ask questions artificial intelligence openai anthropic integration الذكاء الاصطناعي',
+      note: S('The connection only reads your data. It can’t create, change or delete anything in Fleetroot. Your account must be set up by Fleetroot support first; whole-fleet reports are limited to 31 days.', 'الربط يقرأ بياناتك فقط، ولا يستطيع إنشاء أو تعديل أو حذف أي شيء في Fleetroot. يجب أن يجهّز دعم Fleetroot حسابك أولًا، وتقارير الأسطول كاملًا محدودة بـ31 يومًا.') }),
   );
 })();
 

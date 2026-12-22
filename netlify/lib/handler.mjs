@@ -5,12 +5,13 @@ import crypto from 'node:crypto';
 import { sendMail, mailStatus } from './mail.mjs';
 import { verifyMail, resetMail } from './templates.mjs';
 import { botApi, botStatus, BOT_DEFAULTS, dayIn } from './bot-server.mjs';
+import { MCP_DEFAULTS, listApps, removeApp, removeAllApps } from './mcp.mjs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_BODY = 50_000;
 const DAY = 864e5;
 const MODULES = ['fleet', 'lastmile', 'addons', 'school', 'orders'];
-const DEFAULT_SETTINGS = { allowSignup: true, modules: { fleet: true, lastmile: true, addons: true, school: false, orders: false }, bot: BOT_DEFAULTS };
+const DEFAULT_SETTINGS = { allowSignup: true, modules: { fleet: true, lastmile: true, addons: true, school: false, orders: false }, bot: BOT_DEFAULTS, mcp: MCP_DEFAULTS };
 const ONLINE_MS = 3 * 60_000;
 // admin team members' access: cv/ce/cd customers view/edit/delete, bv/be ChatBot view/edit, gv guide stats, st settings
 const PERMS = ['cv', 'ce', 'cd', 'bv', 'be', 'gv', 'st'];
@@ -87,7 +88,7 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
     const staff = getStore('staff');
     const getSettings = async () => {
       const s = (await meta.get('settings', { type: 'json' })) || {};
-      return { ...DEFAULT_SETTINGS, ...s, modules: { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) }, bot: { ...BOT_DEFAULTS, ...(s.bot || {}) } };
+      return { ...DEFAULT_SETTINGS, ...s, modules: { ...DEFAULT_SETTINGS.modules, ...(s.modules || {}) }, bot: { ...BOT_DEFAULTS, ...(s.bot || {}) }, mcp: { ...MCP_DEFAULTS, ...(s.mcp || {}) } };
     };
     const ip = req.headers.get('x-nf-client-connection-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
     // simple fixed-window limiter kept in the meta store
@@ -224,6 +225,12 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
           if (!u.lastSeen || Date.now() - new Date(u.lastSeen) > 50_000) { u.lastSeen = new Date().toISOString(); u.lastSv = u.sv || 0; await users.setJSON(u.id, u); }
           return json(200, { ok: true });
         }
+        if (path === '/bot/apps' && method === 'GET') {
+          const s = await getSettings();
+          return json(200, { url: origin + '/mcp', enabled: s.mcp.enabled, allowed: !u.mcpOff, configured: !!u.bot?.fr, apps: await listApps(getStore, u.id) });
+        }
+        const am = path.match(/^\/bot\/apps\/([A-Za-z0-9_-]{10,30})$/);
+        if (am && method === 'DELETE') { await removeApp(getStore, u.id, am[1]); return json(200, { ok: true }); }
         if (path.startsWith('/bot/')) return (await bot.user(path, method, body, u, users)) || json(404, { error: 'Not found.' });
         if (path === '/me' && method === 'GET') {
           u.lastSeen = new Date().toISOString(); u.lastSv = u.sv || 0; await users.setJSON(u.id, u);
@@ -345,6 +352,7 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
           else if (path === '/admin/test-mail') need = 'st';
           else if (path === '/admin/stats') need = 'gv';
           else if (path === '/admin/bot/usage') need = 'bv';
+          else if (/^\/admin\/users\/[^/]+\/apps(\/[^/]+)?$/.test(path)) need = method === 'GET' ? 'bv' : 'be';
           else if (um) {
             const sub = um[1] || '';
             if (sub === '/chats' || sub === '/chat') need = 'bv';
@@ -353,7 +361,7 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
             else if (sub) need = 'ce';
             else if (method === 'DELETE') need = 'cd';
             else if (method === 'PATCH') {
-              const botKeys = ['botOff', 'botSelf', 'botLimit', 'resetBot'];
+              const botKeys = ['botOff', 'botSelf', 'botLimit', 'resetBot', 'mcpOff', 'mcpLimit'];
               const keys = Object.keys(body);
               if (keys.some((k) => botKeys.includes(k)) && !perms.be) need = 'be';
               else if (keys.some((k) => !botKeys.includes(k))) need = 'ce';
@@ -369,12 +377,12 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
           for (const b of blobs) {
             const u = await users.get(b.key, { type: 'json' }); if (!u) continue;
             const us = u.bot ? await usage.get(`${dayIn(u.bot.tz)}/${u.id}`, { type: 'json' }) : null;
-            out.push({ ...publicUser(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u, bs, e, us) });
+            out.push({ ...publicUser(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u, bs, e, us), mcp: { off: !!u.mcpOff, limit: u.mcpLimit ?? null, usedToday: us?.mcp || 0 } });
           }
           out.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
           return json(200, { users: out });
         }
-        if (path === '/admin/settings' && method === 'GET') return json(200, { ...(await getSettings()), mail: mailStatus(e), ai: botInfo(e) });
+        if (path === '/admin/settings' && method === 'GET') return json(200, { ...(await getSettings()), mail: mailStatus(e), ai: botInfo(e), mcpUrl: origin + '/mcp' });
         if (path === '/admin/settings' && method === 'PATCH') {
           const cur = await getSettings();
           if (body.allowSignup !== undefined) cur.allowSignup = !!body.allowSignup;
@@ -385,8 +393,12 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
             if (body.bot.selfSetup !== undefined) cur.bot.selfSetup = !!body.bot.selfSetup;
             if (body.bot.model !== undefined) cur.bot.model = clean(body.bot.model, 60) || BOT_DEFAULTS.model;
           }
+          if (body.mcp && typeof body.mcp === 'object') {
+            if (body.mcp.enabled !== undefined) cur.mcp.enabled = !!body.mcp.enabled;
+            if (body.mcp.dailyLimit !== undefined) cur.mcp.dailyLimit = Math.max(0, Math.min(5000, parseInt(body.mcp.dailyLimit, 10) || 0));
+          }
           await meta.setJSON('settings', cur);
-          return json(200, { ...cur, mail: mailStatus(e), ai: botInfo(e) });
+          return json(200, { ...cur, mail: mailStatus(e), ai: botInfo(e), mcpUrl: origin + '/mcp' });
         }
         if (path === '/admin/stats' && method === 'GET') return json(200, { stats: (await meta.get('stats', { type: 'json' })) || {} });
         if (path === '/admin/test-mail' && method === 'POST') {
@@ -408,6 +420,12 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
           return json(201, { user: publicUser(u), mailed: m.ok });
         }
         const br = await bot.admin(path, method, body, users); if (br) return br;
+        const ap = path.match(/^\/admin\/users\/([a-f0-9]{40})\/apps(?:\/([A-Za-z0-9_-]{10,30}))?$/);
+        if (ap) {
+          if (method === 'GET' && !ap[2]) return json(200, { apps: await listApps(getStore, ap[1]) });
+          if (method === 'DELETE' && ap[2]) { await removeApp(getStore, ap[1], ap[2]); return json(200, { ok: true }); }
+          return json(405, { error: 'Not allowed.' });
+        }
         const m = path.match(/^\/admin\/users\/([a-f0-9]{40})(\/send-reset|\/resend-verify)?$/);
         if (m) {
           const u = await users.get(m[1], { type: 'json' });
@@ -424,11 +442,13 @@ export function createHandler({ getStore, env, startJob, fleetrootFetch }) {
             if (body.botSelf !== undefined) { if (body.botSelf === null) delete u.botSelf; else u.botSelf = !!body.botSelf; }
             if (body.botLimit !== undefined) { if (body.botLimit === null || body.botLimit === '') delete u.botLimit; else u.botLimit = Math.max(0, Math.min(1000, parseInt(body.botLimit, 10) || 0)); }
             if (body.resetBot === true) delete u.bot;
+            if (body.mcpOff !== undefined) u.mcpOff = !!body.mcpOff;
+            if (body.mcpLimit !== undefined) { if (body.mcpLimit === null || body.mcpLimit === '') delete u.mcpLimit; else u.mcpLimit = Math.max(0, Math.min(5000, parseInt(body.mcpLimit, 10) || 0)); }
             if (body.signOut === true) u.sv = (u.sv || 0) + 1;
             await users.setJSON(u.id, u);
             return json(200, { user: publicUser(u) });
           }
-          if (!m[2] && method === 'DELETE') { await users.delete(u.id); await bot.deleteUserData(u.id); return json(200, { ok: true }); }
+          if (!m[2] && method === 'DELETE') { await users.delete(u.id); await bot.deleteUserData(u.id); await removeAllApps(getStore, u.id); return json(200, { ok: true }); }
         }
       }
 

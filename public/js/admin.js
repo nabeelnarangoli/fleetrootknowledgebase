@@ -180,7 +180,7 @@
     return `<tr><td><b>${esc(u.name)}</b><small>${esc(u.email)}</small></td><td>${conn}${who}</td>
       <td><label class="toggle" title="ChatBot on or off for this customer"><input type="checkbox" data-bon="${u.id}" ${b.off ? '' : 'checked'} ${can('be') ? '' : 'disabled'} aria-label="ChatBot for ${esc(u.name)}"></label></td>
       <td><input class="limin" type="number" min="0" max="1000" inputmode="numeric" data-lim="${u.id}" ${can('be') ? '' : 'disabled'} value="${b.limitCustom ? b.limit : ''}" placeholder="${(SETTINGS.bot || {}).dailyLimit ?? 20} (default)" aria-label="Daily AI questions for ${esc(u.name)}">${lim}</td>
-      <td class="num">${b.usedToday || 0} AI${b.ownUsedToday ? ` + ${b.ownUsedToday} own` : ''}<small>${b.menuToday || 0} menu</small></td>
+      <td class="num">${b.usedToday || 0} AI${b.ownUsedToday ? ` + ${b.ownUsedToday} own` : ''}<small>${b.menuToday || 0} menu</small>${u.mcp?.usedToday ? `<small>${u.mcp.usedToday} Claude/ChatGPT</small>` : ''}${u.mcp?.off ? '<small>Connector off</small>' : ''}</td>
       <td>${b.lastUsed ? ago(b.lastUsed) : '–'}</td>
       <td><div class="acts">${can('be') ? `<button type="button" class="mini ${b.configured ? '' : 'pri'}" data-b="setup" data-id="${u.id}">${b.configured ? 'Edit setup' : 'Set up'}</button>` : ''}<button type="button" class="mini" data-b="chats" data-id="${u.id}">View chats</button>${can('be') && b.configured ? `<button type="button" class="mini danger" data-b="reset" data-id="${u.id}">Reset keys</button>` : ''}</div></td></tr>`;
   }
@@ -207,9 +207,31 @@
         <div class="field"><label for="bs-ai">Customer's own Claude API key<span class="ar">${b.ownAi ? `saved ${esc(b.aiKey)}` : 'optional'}</span></label><input id="bs-ai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></div>
         ${b.ownAi ? '<label class="chk"><input type="checkbox" id="bs-aiclr"> Remove the saved Claude key</label>' : ''}
         <p class="err" role="alert"></p>
-        <div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">${b.configured ? 'Save' : 'Connect'}</button></div></form>`,
+        <div class="mrow"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" type="submit">${b.configured ? 'Save' : 'Connect'}</button></div></form>
+      <div class="bs-mcp"><label class="sw toggle"><span><b>Claude and ChatGPT connector</b><small>Lets this customer connect Fleetroot to their own Claude or ChatGPT and ask questions there. It uses the Fleetroot key above and is read-only.</small></span><input type="checkbox" id="bs-mcp" ${u.mcp?.off ? '' : 'checked'} aria-label="Claude and ChatGPT connector"></label>
+        <div class="field"><label for="bs-mlim">Connector requests a day<span class="ar">empty = default (${SETTINGS.mcp?.dailyLimit ?? 300})</span></label><input id="bs-mlim" type="number" min="0" max="5000" value="${u.mcp?.limit ?? ''}" placeholder="${SETTINGS.mcp?.dailyLimit ?? 300} (default)"></div>
+        <div id="bs-apps"><p class="muted" style="font-size:14px">Loading connected apps…</p></div></div>`,
     (m, close) => {
       $('#bs-fr', m).focus();
+      $('#bs-mcp', m).onchange = async (e) => {
+        const on = e.target.checked;
+        try { await API.call('/admin/users/' + u.id, { method: 'PATCH', body: { mcpOff: !on } }); toast(on ? 'Connector switched on' : 'Connector switched off'); await load(); }
+        catch (x) { e.target.checked = !on; toast(x.message, true); }
+      };
+      $('#bs-mlim', m).onchange = async (e) => {
+        const v = e.target.value.trim();
+        try { await API.call('/admin/users/' + u.id, { method: 'PATCH', body: { mcpLimit: v === '' ? null : v } }); toast(v === '' ? 'Back to the default limit' : 'Limit saved'); await load(); } catch (x) { toast(x.message, true); }
+      };
+      const apps = async () => {
+        const box = $('#bs-apps', m); if (!box) return;
+        try {
+          const d = await API.call('/admin/users/' + u.id + '/apps');
+          box.innerHTML = d.apps.length ? `<b style="font-size:14px">Connected apps</b>${d.apps.map((a) => `<div class="appr"><span><b>${esc(a.app)}</b><small>Connected ${fmt(a.connected)} · ${a.calls} request${a.calls === 1 ? '' : 's'}${a.lastUsed ? ' · last used ' + ago(a.lastUsed) : ''}</small></span><button type="button" class="mini danger" data-app="${esc(a.id)}">Disconnect</button></div>`).join('')}`
+            : '<p class="muted" style="font-size:14px">No Claude or ChatGPT connected yet.</p>';
+          $$('[data-app]', box).forEach((bt) => (bt.onclick = async () => { try { await API.call('/admin/users/' + u.id + '/apps/' + bt.dataset.app, { method: 'DELETE' }); toast('App disconnected'); apps(); } catch (x) { toast(x.message, true); } }));
+        } catch (x) { box.innerHTML = `<p class="banner bad">${esc(x.message)}</p>`; }
+      };
+      apps();
       $('#bs-self', m).onchange = async (e) => {
         const on = e.target.checked;
         try { await API.call('/admin/users/' + u.id, { method: 'PATCH', body: { botSelf: on } }); toast(on ? `${u.name} can now add their own API key` : `Only you can set ${u.name}'s API key now`); await load(); chatbot(); }
@@ -392,6 +414,14 @@
           <li><code>BOT_ENCRYPTION_KEY</code>: any long random text (40+ characters). It encrypts the customers' saved keys.</li>
           <li><code>SITE_URL</code>: the site's address, for example <code>https://help.fleetroot.com</code>. Background jobs use it.</li>
           <li>Redeploy the site after adding them.</li></ol></div></section>
+      <section class="panel"><h2>Claude and ChatGPT connector</h2>
+        <label class="sw toggle"><span><b>Let customers connect Fleetroot to Claude or ChatGPT</b><small>Customers add the address below as a connector in their own Claude or ChatGPT, sign in with their Knowledge Base account, and ask questions about their fleet there. Read-only; it uses the Fleetroot key you set up in the ChatBot tab. No AI cost for you.</small></span><input type="checkbox" id="s-mcp" ${SETTINGS.mcp?.enabled ? 'checked' : ''}></label>
+        <div class="field"><label for="mcp-url">Connector address</label><div style="display:flex;gap:8px"><input id="mcp-url" readonly value="${esc(SETTINGS.mcpUrl || location.origin + '/mcp')}" style="flex:1"><button type="button" class="mini" id="mcp-cp">Copy</button></div></div>
+        <form id="mf2" class="botf"><div class="field"><label for="m-lim">Connector requests a day per customer<span class="ar">default</span></label><input id="m-lim" type="number" min="0" max="5000" value="${SETTINGS.mcp?.dailyLimit ?? 300}"></div><button class="btn" type="submit">Save</button></form>
+        <div class="setup"><b>How customers connect</b><ol>
+          <li><b>Claude</b> (any plan): <b>Customize → Connectors → Add custom connector</b>, paste the address, then <b>Connect</b>.</li>
+          <li><b>ChatGPT</b> (Business, Enterprise or Edu workspaces): a workspace admin turns on <b>Developer mode</b>, then <b>Settings → Apps → Create</b> with the address and <b>OAuth</b>.</li>
+          <li>They sign in with their Knowledge Base email and password and click <b>Allow</b>. The customer must be set up in the ChatBot tab first.</li></ol></div></section>
       <section class="panel"><h2>Email sending</h2>
         ${m.connected ? `<p class="banner ok"><b>Connected</b> through ${esc(m.provider)}${m.from ? `, sending from <b>${esc(m.from)}</b>` : ''}.</p>
           <form id="tm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="field" style="flex:1;min-width:220px"><label for="t-to">Send a test email to</label><input id="t-to" type="email" required></div><button class="btn" type="submit">Send test</button></form>`
@@ -406,6 +436,9 @@
     $('#s-signup').onchange = (e) => save({ allowSignup: e.target.checked }, e.target.checked ? 'Sign-up is open' : 'Sign-up is closed', e.target);
     $('#s-bot').onchange = (e) => save({ bot: { enabled: e.target.checked } }, e.target.checked ? 'ChatBot switched on' : 'ChatBot switched off', e.target);
     $('#s-self').onchange = (e) => save({ bot: { selfSetup: e.target.checked } }, e.target.checked ? 'Customers can now set up their own keys' : 'Only you can set up customer keys now', e.target);
+    $('#s-mcp').onchange = (e) => save({ mcp: { enabled: e.target.checked } }, e.target.checked ? 'Connector switched on' : 'Connector switched off for everyone', e.target);
+    $('#mcp-cp').onclick = async () => { try { await navigator.clipboard.writeText($('#mcp-url').value); toast('Copied'); } catch (x) { $('#mcp-url').select(); } };
+    $('#mf2').onsubmit = async (e) => { e.preventDefault(); try { SETTINGS = await API.call('/admin/settings', { method: 'PATCH', body: { mcp: { dailyLimit: +$('#m-lim').value } } }); toast('Connector settings saved'); } catch (x) { toast(x.message, true); } };
     $('#bf').onsubmit = async (e) => { e.preventDefault(); try { SETTINGS = await API.call('/admin/settings', { method: 'PATCH', body: { bot: { dailyLimit: +$('#b-lim').value, model: $('#b-model').value.trim() } } }); toast('ChatBot settings saved'); } catch (x) { toast(x.message, true); } };
     $$('[data-mod]').forEach((i) => (i.onchange = () => save({ modules: { [i.dataset.mod]: i.checked } }, i.checked ? 'Module shown to customers' : 'Module hidden', i)));
     const tm = $('#tm'); if (tm) tm.onsubmit = async (e) => { e.preventDefault(); try { await API.call('/admin/test-mail', { method: 'POST', body: { to: $('#t-to').value } }); toast('Test email sent'); } catch (x) { toast(x.message, true); } };

@@ -71,6 +71,8 @@
       const [, uid, sv] = String(auth || '').split(':'); const u = auth && auth.startsWith('user:') ? db.users[uid] : null;
       if (!u || !u.verified || u.active === false || +(sv || 0) !== (u.sv || 0)) return res(401, { error: 'Please sign in again.' });
       if (path === '/ping') { u.lastSeen = now(); commit(); return res(200, { ok: true }); }
+      if (path === '/bot/apps' && method === 'GET') { const ms = { enabled: true, ...(s.mcp || {}) }; return res(200, { url: 'https://knowledgebase.fleetroot.com/mcp', enabled: ms.enabled, allowed: !u.mcpOff, configured: !!u.bot, apps: Object.values((db.mcpApps || {})[u.id] || {}) }); }
+      if (path.startsWith('/bot/apps/') && method === 'DELETE') { delete ((db.mcpApps || {})[u.id] || {})[path.split('/')[3]]; commit(); return res(200, { ok: true }); }
       if (path.startsWith('/bot/')) return botUser(path, method, body, u);
       if (path === '/me') { u.lastSeen = now(); commit(); return res(200, { user: pub(u), viewed: u.viewed || {}, votes: u.votes || {} }); }
       if (path === '/profile') {
@@ -134,19 +136,24 @@
         else if (path === '/admin/users' && method === 'POST') need = 'ce';
         else if (path === '/admin/settings' && method !== 'GET') need = 'st';
         else if (path === '/admin/test-mail') need = 'st'; else if (path === '/admin/stats') need = 'gv'; else if (path === '/admin/bot/usage') need = 'bv';
-        else if (um) { const sub = um[1] || ''; const bk = ['botOff', 'botSelf', 'botLimit', 'resetBot'], ks = Object.keys(body || {});
-          if (sub === '/chats' || sub === '/chat') need = 'bv'; else if (sub === '/logins') need = 'cv'; else if (sub === '/bot') need = 'be'; else if (sub) need = 'ce';
+        else if (um) { const sub = um[1] || ''; const bk = ['botOff', 'botSelf', 'botLimit', 'resetBot', 'mcpOff', 'mcpLimit'], ks = Object.keys(body || {});
+          if (sub === '/chats' || sub === '/chat') need = 'bv'; else if (sub === '/apps') need = method === 'GET' ? 'bv' : 'be'; else if (sub === '/logins') need = 'cv'; else if (sub === '/bot') need = 'be'; else if (sub) need = 'ce';
           else if (method === 'DELETE') need = 'cd'; else if (method === 'PATCH') { if (ks.some((k) => bk.includes(k)) && !perms.be) need = 'be'; else if (ks.some((k) => !bk.includes(k))) need = 'ce'; } }
         if (need && !perms[need]) return deny(); }
       const mailInfo = { connected: true, provider: 'Demo inbox (preview)', from: 'noreply@fleetroot.example' };
-      if (path === '/admin/users' && method === 'GET') return res(200, { users: Object.values(db.users).map((u) => ({ ...pub(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+      if (path === '/admin/users' && method === 'GET') return res(200, { users: Object.values(db.users).map((u) => ({ ...pub(u), signins: (u.loginLog || []).length, lastLogin: u.loginLog?.[0]?.at || null, bot: botStatus(u), mcp: { off: !!u.mcpOff, limit: u.mcpLimit ?? null, usedToday: 0 } })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
       if (path === '/admin/settings') {
         if (method === 'PATCH') { if (body.allowSignup !== undefined) s.allowSignup = !!body.allowSignup; if (body.modules) Object.assign(s.modules, body.modules);
           if (body.bot) { const b = botSet(); if (body.bot.enabled !== undefined) b.enabled = !!body.bot.enabled; if (body.bot.dailyLimit !== undefined) b.dailyLimit = Math.max(0, Math.min(1000, parseInt(body.bot.dailyLimit, 10) || 0)); if (body.bot.selfSetup !== undefined) b.selfSetup = !!body.bot.selfSetup; if (body.bot.model !== undefined) b.model = clean(body.bot.model, 60) || 'claude-sonnet-5-5'; s.bot = b; }
           commit(); }
-        return res(200, { ...s, bot: botSet(), mail: mailInfo, ai: { sharedKey: true, encKey: true } });
+        s.mcp = { enabled: true, dailyLimit: 300, ...(s.mcp || {}) };
+        if (method === 'PATCH' && body.mcp) { if (body.mcp.enabled !== undefined) s.mcp.enabled = !!body.mcp.enabled; if (body.mcp.dailyLimit !== undefined) s.mcp.dailyLimit = Math.max(0, Math.min(5000, parseInt(body.mcp.dailyLimit, 10) || 0)); commit(); }
+        return res(200, { ...s, bot: botSet(), mail: mailInfo, ai: { sharedKey: true, encKey: true }, mcpUrl: 'https://knowledgebase.fleetroot.com/mcp' });
       }
       if (path === '/admin/bot/usage') return res(200, { days: db.botUsage || {} });
+      const apm = path.match(/^\/admin\/users\/([^/]+)\/apps(?:\/([^/]+))?$/);
+      if (apm) { if (!perms[method === 'GET' ? 'bv' : 'be']) return deny(); const list = (db.mcpApps || {})[apm[1]] || {};
+        if (method === 'DELETE') { delete list[apm[2]]; commit(); return res(200, { ok: true }); } return res(200, { apps: Object.values(list) }); }
       const bm = path.match(/^\/admin\/users\/([^/]+)\/(chats|logins|bot)$/);
       if (bm) { const u = db.users[bm[1]]; if (!u) return res(404, { error: 'Customer not found.' });
         if (bm[2] === 'logins') return res(200, { logins: u.loginLog || [] });
@@ -168,6 +175,8 @@
         if (method === 'PATCH') { if (body.active !== undefined) u.active = !!body.active; if (body.verified) { u.verified = true; u.verifiedAt = now(); }
           if (body.botOff !== undefined) u.botOff = !!body.botOff;
           if (body.botSelf !== undefined) { if (body.botSelf === null) delete u.botSelf; else u.botSelf = !!body.botSelf; }
+          if (body.mcpOff !== undefined) u.mcpOff = !!body.mcpOff;
+          if (body.mcpLimit !== undefined) { if (body.mcpLimit === null || body.mcpLimit === '') delete u.mcpLimit; else u.mcpLimit = Math.max(0, Math.min(5000, parseInt(body.mcpLimit, 10) || 0)); }
           if (body.botLimit !== undefined) { if (body.botLimit === null || body.botLimit === '') delete u.botLimit; else u.botLimit = Math.max(0, Math.min(1000, parseInt(body.botLimit, 10) || 0)); }
           if (body.resetBot) delete u.bot; if (body.signOut) u.sv = (u.sv || 0) + 1;
           commit(); return res(200, { user: pub(u) }); }
